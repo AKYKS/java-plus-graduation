@@ -27,7 +27,7 @@ public class CategoryServiceImpl extends ServiceBase implements CategoryService 
 
     @Override
     public CategoryDto createCategory(NewCategoryDto body) {
-        log.trace("Инициировано сохранение категории. Тело запроса: {}", body);
+        log.debug("Инициировано сохранение категории. Тело запроса: {}", body);
         checkNameUniqueness(body.getName());
         Category category = CategoryMapper.toCategory(body);
         log.debug("Тело запроса {} преобразовано в категорию {}", body, category);
@@ -45,7 +45,7 @@ public class CategoryServiceImpl extends ServiceBase implements CategoryService 
 
     @Override
     public void deleteCategory(long catId) {
-        log.trace("Инициировано удаление категории с id={}", catId);
+        log.debug("Инициировано удаление категории с id={}", catId);
         checkEntityExistsIn(categoryRepository, catId, Entities.CATEGORY);
         checkCategoryEventsExistsBy(catId);
         categoryRepository.deleteById(catId);
@@ -62,11 +62,11 @@ public class CategoryServiceImpl extends ServiceBase implements CategoryService 
 
     @Override
     public CategoryDto updateCategory(long catId, UpdateCategoryDto body) {
-        log.trace("Инициировано сохранение категории с id={}. Тело запроса: {}", catId, body);
+        log.debug("Инициировано сохранение категории с id={}. Тело запроса: {}", catId, body);
         Category category = findEntityIn(categoryRepository, catId, Entities.CATEGORY);
-        log.trace("Категория найдена: {}", category);
+        log.debug("Категория найдена: {}", category);
         if (category.getName().equals(body.getName())) {
-            log.trace("Имя категории не изменилось");
+            log.debug("Имя категории не изменилось");
             return CategoryMapper.toCategoryDto(category);
         }
         checkNameUniqueness(body.getName());
@@ -79,7 +79,7 @@ public class CategoryServiceImpl extends ServiceBase implements CategoryService 
 
     @Override
     public List<CategoryDto> getCategories(int from, int size) {
-        log.trace("Инициировано получение категорий с параметрами from={} и size={}", from, size);
+        log.debug("Инициировано получение категорий с параметрами from={} и size={}", from, size);
         List<Category> result = categoryRepository.findWithOffset(from, size);
         log.debug("Найдено {} категорий", result.size());
         return result.stream()
@@ -89,7 +89,7 @@ public class CategoryServiceImpl extends ServiceBase implements CategoryService 
 
     @Override
     public CategoryDto getCategory(long catId) {
-        log.trace("Инициировано получение категории с id={}", catId);
+        log.debug("Инициировано получение категории с id={}", catId);
         Category result = findEntityIn(categoryRepository, catId, Entities.CATEGORY);
         log.debug("Найдена категория {}", result);
         return CategoryMapper.toCategoryDto(result);

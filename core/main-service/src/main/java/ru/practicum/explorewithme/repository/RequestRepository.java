@@ -13,6 +13,4 @@ public interface RequestRepository extends JpaRepository<Request, Long> {
     List<Request> findByRequesterIdOrderByCreatedDesc(Long requesterId);
 
     boolean existsByEventIdAndRequesterId(long eventId, long userId);
-
-    int countByEventId(long eventId);
 }

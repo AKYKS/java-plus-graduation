@@ -1,14 +1,13 @@
 package ru.practicum.explorewithme.mapper;
 
+import lombok.experimental.UtilityClass;
 import ru.practicum.explorewithme.dto.category.CategoryDto;
 import ru.practicum.explorewithme.dto.category.NewCategoryDto;
 import ru.practicum.explorewithme.dto.category.UpdateCategoryDto;
 import ru.practicum.explorewithme.entity.Category;
 
+@UtilityClass
 public class CategoryMapper {
-    private CategoryMapper() {
-
-    }
 
     public static Category toCategory(NewCategoryDto newCategoryDto) {
         return Category.builder()

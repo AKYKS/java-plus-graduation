@@ -35,7 +35,7 @@ public class CommentServiceImpl extends ServiceBase implements CommentService {
 
     @Override
     public List<CommentShortDto> getComments(long eventId, int from, int size) {
-        log.trace("Иницировано получение комментариев с параметрами from={} и size={}", from, size);
+        log.debug("Иницировано получение комментариев с параметрами from={} и size={}", from, size);
         List<Comment> result = commentRepository.findByEventIdWithOffset(eventId, from, size);
         log.debug("Найдено {} категорий", result.size());
         return result.stream()
@@ -53,7 +53,7 @@ public class CommentServiceImpl extends ServiceBase implements CommentService {
                                            List<CommentStatus> states,
                                            int from,
                                            int size) {
-        log.trace("Иницирован поиск комментариев");
+        log.debug("Иницирован поиск комментариев");
         Specification<Comment> spec = new AdminCommentSearchSpecification(text, authorsIds, rangeStart, rangeEnd, eventIds, states);
         Pageable pageable = new OffsetPageRequest(from, size);
         Page<Comment> commentPage = commentRepository.findAll(spec, pageable);
@@ -71,7 +71,7 @@ public class CommentServiceImpl extends ServiceBase implements CommentService {
     @Override
     @Transactional
     public CommentDto moderateComment(long adminId, long commentId, ModerationAction action) {
-        log.trace("Иницирована модерация комментария с id {} администратором с id {}", commentId, adminId);
+        log.debug("Иницирована модерация комментария с id {} администратором с id {}", commentId, adminId);
         LocalDateTime now = LocalDateTime.now();
         User admin = findEntityIn(userRepository, adminId, Entities.USER);
         Comment comment = findEntityIn(commentRepository, commentId, Entities.COMMENT);
@@ -84,7 +84,7 @@ public class CommentServiceImpl extends ServiceBase implements CommentService {
 
         if (action.equals(ModerationAction.REJECT) && comment.getText() == null) {
             comment.setStatus(CommentStatus.REJECTED);
-        } else if (action.equals(ModerationAction.REJECT) && comment.getText() != null) {
+        } else if (action.equals(ModerationAction.REJECT)) {
             comment.setStatus(CommentStatus.APPROVED);
         }
 
@@ -99,7 +99,7 @@ public class CommentServiceImpl extends ServiceBase implements CommentService {
     @Override
     @Transactional
     public void deleteCommentByAdmin(long adminId, long commentId) {
-        log.trace("Иницировано удаление комментария с id {} администратором с id {}", commentId, adminId);
+        log.debug("Иницировано удаление комментария с id {} администратором с id {}", commentId, adminId);
         checkUserExistence(adminId);
         Comment comment = findEntityIn(commentRepository, commentId, Entities.COMMENT);
         commentRepository.delete(comment);
@@ -109,7 +109,7 @@ public class CommentServiceImpl extends ServiceBase implements CommentService {
     @Override
     @Transactional
     public void deleteCommentByUser(long userId, long commentId) {
-        log.trace("Иницировано удаление комментария с id {} пользователем с id {}", commentId, userId);
+        log.debug("Иницировано удаление комментария с id {} пользователем с id {}", commentId, userId);
         checkUserExistence(userId);
         Comment comment = findEntityIn(commentRepository, commentId, Entities.COMMENT);
         checkCommentAuthorship(comment, userId);
@@ -119,7 +119,7 @@ public class CommentServiceImpl extends ServiceBase implements CommentService {
 
     @Override
     public List<CommentShortDto> getUsersComments(long userId) {
-        log.trace("Иницировано получение комментариев пользователя с id {}", userId);
+        log.debug("Иницировано получение комментариев пользователя с id {}", userId);
         checkUserExistence(userId);
         List<Comment> commentsList = commentRepository.findByAuthorId(userId);
         log.debug("Получены кооментарии пользователя {}", commentsList);
@@ -131,7 +131,7 @@ public class CommentServiceImpl extends ServiceBase implements CommentService {
     @Override
     @Transactional
     public CommentShortDto createComment(long userId, long eventId, NewCommentDto body) {
-        log.trace("Иницировано создание комментария к событию с id {} пользователем с id {}", eventId, userId);
+        log.debug("Иницировано создание комментария к событию с id {} пользователем с id {}", eventId, userId);
         User author = findEntityIn(userRepository, userId, Entities.USER);
         Event event = findEntityIn(eventRepository, eventId, Entities.EVENT);
         Comment comment = CommentMapper.toComment(body);
@@ -144,7 +144,7 @@ public class CommentServiceImpl extends ServiceBase implements CommentService {
     @Override
     @Transactional
     public CommentShortDto updateComment(long userId, long commentId, UpdateCommentDto body) {
-        log.trace("Иницировано обновление комментария с id {} пользователем с id {}", commentId, userId);
+        log.debug("Иницировано обновление комментария с id {} пользователем с id {}", commentId, userId);
         checkUserExistence(userId);
         Comment comment = findEntityIn(commentRepository, commentId, Entities.COMMENT);
         checkCommentAuthorship(comment, userId);

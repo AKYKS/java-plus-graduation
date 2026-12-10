@@ -1,13 +1,13 @@
 package ru.practicum.explorewithme.mapper;
 
+import lombok.experimental.UtilityClass;
 import ru.practicum.explorewithme.dto.user.NewUserRequest;
 import ru.practicum.explorewithme.dto.user.UserDto;
 import ru.practicum.explorewithme.dto.user.UserShortDto;
 import ru.practicum.explorewithme.entity.User;
 
+@UtilityClass
 public final class UserMapper {
-    private UserMapper() {
-    }
 
     public static User toUser(NewUserRequest request) {
         return User.builder()

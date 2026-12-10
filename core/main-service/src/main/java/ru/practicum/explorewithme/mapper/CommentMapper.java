@@ -1,10 +1,12 @@
 package ru.practicum.explorewithme.mapper;
 
+import lombok.experimental.UtilityClass;
 import ru.practicum.explorewithme.dto.comment.CommentDto;
 import ru.practicum.explorewithme.dto.comment.CommentShortDto;
 import ru.practicum.explorewithme.dto.comment.NewCommentDto;
 import ru.practicum.explorewithme.entity.Comment;
 
+@UtilityClass
 public class CommentMapper {
     public static CommentShortDto toCommentShortDto(Comment comment) {
         return CommentShortDto.builder()

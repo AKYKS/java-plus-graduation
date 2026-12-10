@@ -1,10 +1,12 @@
 package ru.practicum.explorewithme.mapper;
 
+import lombok.experimental.UtilityClass;
 import ru.practicum.explorewithme.dto.event.EventDto;
 import ru.practicum.explorewithme.dto.event.EventShortDto;
 import ru.practicum.explorewithme.dto.event.NewEventDto;
 import ru.practicum.explorewithme.entity.Event;
 
+@UtilityClass
 public class EventMapper {
     public static Event toEvent(NewEventDto newEventDto) {
         return Event.builder()

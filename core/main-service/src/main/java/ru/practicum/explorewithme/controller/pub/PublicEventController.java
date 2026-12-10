@@ -53,7 +53,6 @@ public class PublicEventController {
                         rangeStart,
                         rangeEnd,
                         onlyAvailable,
-                        /// Вроде по дефолту можно строку прописать
                         sort == null ? PublicEventSort.EVENT_DATE : sort,
                         from,
                         size,

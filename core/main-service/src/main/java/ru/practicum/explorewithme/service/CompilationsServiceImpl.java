@@ -33,9 +33,9 @@ public class CompilationsServiceImpl extends ServiceBase implements Compilations
     @Override
     @Transactional
     public CompilationDto createCompilation(NewCompilationDto body) {
-        log.trace("Инициировано сохранение подборки. Тело запроса: {}", body);
+        log.debug("Инициировано сохранение подборки. Тело запроса: {}", body);
         List<Event> events = findEvents(body.getEvents());
-        log.trace("Найдено {} событий", events.size());
+        log.debug("Найдено {} событий", events.size());
         Compilation compilation = CompilationMapper.toCompilation(body);
         linkEvents(compilation, events);
         Compilation result = compilationRepository.save(compilation);
@@ -80,7 +80,7 @@ public class CompilationsServiceImpl extends ServiceBase implements Compilations
     @Override
     @Transactional
     public void deleteCompilation(long compId) {
-        log.trace("Инициировано удаление подборки с id={}", compId);
+        log.debug("Инициировано удаление подборки с id={}", compId);
         checkEntityExistsIn(compilationRepository, compId, Entities.COMPILATION);
         compilationRepository.deleteById(compId);
         log.debug("Подборка с id={} удалена", compId);
@@ -89,9 +89,9 @@ public class CompilationsServiceImpl extends ServiceBase implements Compilations
     @Override
     @Transactional
     public CompilationDto updateCompilation(long compId, UpdateCompilationRequest body) {
-        log.trace("Инициировано обновление сборки с id={}. Тело запроса: {}", compId, body);
+        log.debug("Инициировано обновление сборки с id={}. Тело запроса: {}", compId, body);
         Compilation compilation = findEntityIn(compilationRepository, compId, Entities.COMPILATION);
-        log.trace("Подборка найдена: {}", compilation);
+        log.debug("Подборка найдена: {}", compilation);
         Compilation update = updateCompilationData(compilation, body);
         log.debug("Создано обновление подборки: {}", update);
         Compilation result = compilationRepository.save(update);
@@ -118,7 +118,7 @@ public class CompilationsServiceImpl extends ServiceBase implements Compilations
 
     @Override
     public List<CompilationDto> getCompilations(Boolean pinned, int from, int size) {
-        log.trace("Инициировано получение подборок с параметрами pinned={}, from={} и size={}", pinned, from, size);
+        log.debug("Инициировано получение подборок с параметрами pinned={}, from={} и size={}", pinned, from, size);
         List<Compilation> result = compilationRepository.findWithOffset(pinned, from, size);
         log.debug("Найдено {} подборок", result.size());
         return result.stream()
@@ -128,7 +128,7 @@ public class CompilationsServiceImpl extends ServiceBase implements Compilations
 
     @Override
     public CompilationDto getCompilation(long compId) {
-        log.trace("Инициировано получение подборки с id={}", compId);
+        log.debug("Инициировано получение подборки с id={}", compId);
         Compilation result = findEntityIn(compilationRepository, compId, Entities.COMPILATION);
         log.debug("Найдена подборка {}", result);
         return composeComplicationResponse(result);

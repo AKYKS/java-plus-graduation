@@ -52,7 +52,7 @@ public class EventServiceImpl extends ServiceBase implements EventService {
 
     @Override
     public List<EventDto> getEvents(long userId, int from, int size) {
-        log.trace("Инициировано получение событий пользователем с id {}", userId);
+        log.debug("Инициировано получение событий пользователем с id {}", userId);
         Pageable pageable = new OffsetPageRequest(from, size);
         List<Event> events = eventRepository.findByInitiatorId(userId, pageable);
         log.debug("Получен список событий {}", events);
@@ -66,7 +66,7 @@ public class EventServiceImpl extends ServiceBase implements EventService {
     @Override
     @Transactional
     public EventDto createEvent(long userId, NewEventDto newEventDto) {
-        log.trace("Инициировано создание события {} пользователем с id {}", newEventDto, userId);
+        log.debug("Инициировано создание события {} пользователем с id {}", newEventDto, userId);
         Category category = findEntityIn(categoryRepository, newEventDto.getCategory(), Entities.CATEGORY);
         User initiator = findEntityIn(userRepository, userId, Entities.USER);
         LocationEmbeddable locationEmbeddable = LocationMapper.toLocationEmbeddable(newEventDto.getLocation());
@@ -88,7 +88,7 @@ public class EventServiceImpl extends ServiceBase implements EventService {
 
     @Override
     public EventDto getEvent(long userId, long eventId) {
-        log.trace("Инициировано получение события {} пользователем с id {}", eventId, userId);
+        log.debug("Инициировано получение события {} пользователем с id {}", eventId, userId);
         Event event = getEventById(eventId, userId);
         log.debug("Получено событие {}", event);
         return getEventsWithStats(List.of(event), statsClient).getFirst();
@@ -97,7 +97,7 @@ public class EventServiceImpl extends ServiceBase implements EventService {
     @Override
     @Transactional
     public EventDto updateEvent(long userId, long eventId, UserUpdateEventDto update) {
-        log.trace("Инициировано обновление события с id {} пользователем с id {}, изменения - {}", eventId, userId, update);
+        log.debug("Инициировано обновление события с id {} пользователем с id {}, изменения - {}", eventId, userId, update);
 
         Event event = getEventById(eventId, userId);
         checkEventNotCanceled(event);
@@ -110,7 +110,7 @@ public class EventServiceImpl extends ServiceBase implements EventService {
 
     @Override
     public List<RequestDto> getRequests(long userId, long eventId) {
-        log.trace("Инициировано получение запроса пользователем с id {} к событию с id {}", userId, eventId);
+        log.debug("Инициировано получение запроса пользователем с id {} к событию с id {}", userId, eventId);
         checkEventExistence(userId, eventId);
         return requestService.getRequestsToUsersEvent(eventId);
     }
@@ -118,7 +118,7 @@ public class EventServiceImpl extends ServiceBase implements EventService {
     @Override
     @Transactional
     public ChangedRequestStatusesDto updateRequestStatuses(long userId, long eventId, UpdateRequestStatusDto update) {
-        log.trace("Инициировано обновление статусов запросов пользователем с id {} к событию с id {}, изменения - {}", userId, eventId, update);
+        log.debug("Инициировано обновление статусов запросов пользователем с id {} к событию с id {}, изменения - {}", userId, eventId, update);
         Event event = getEventById(eventId, userId);
         //Обработка ситуации, когда не установлено ограничение по количеству участников
         //или запрос не требует модерации
@@ -152,7 +152,7 @@ public class EventServiceImpl extends ServiceBase implements EventService {
                                                   int size,
                                                   String ip,
                                                   String uri) {
-        log.trace("Инициировано получение опубликованных событий");
+        log.debug("Инициировано получение опубликованных событий");
         checkDateRange(rangeStart, rangeEnd);
         saveHit(ip, uri);
 
@@ -202,7 +202,7 @@ public class EventServiceImpl extends ServiceBase implements EventService {
 
     @Override
     public EventDto getPublishedEvent(long eventId, String ip, String uri) {
-        log.trace("Инициировано получение опубликованного события с id {}", eventId);
+        log.debug("Инициировано получение опубликованного события с id {}", eventId);
         saveHit(ip, uri);
         Event event = eventRepository.findByIdAndStatus(eventId, EventStatus.PUBLISHED)
                 .orElseThrow(() -> new NotFoundException(Entities.EVENT, eventId));
@@ -223,7 +223,7 @@ public class EventServiceImpl extends ServiceBase implements EventService {
                                        String rangeEnd,
                                        int from,
                                        int size) {
-        log.trace("Инициирован поиск событий");
+        log.debug("Инициирован поиск событий");
         Specification<Event> spec = new AdminEventSearchSpecification(users, states, categories, rangeStart, rangeEnd);
         Pageable pageable = new OffsetPageRequest(from, size);
         Page<Event> eventPage = eventRepository.findAll(spec, pageable);
@@ -239,7 +239,7 @@ public class EventServiceImpl extends ServiceBase implements EventService {
     @Override
     @Transactional
     public EventDto updateEvent(long eventId, AdminUpdateEventDto update) {
-        log.trace("Инициировано обновление события с id {} администратором, изменения - {}", eventId, update);
+        log.debug("Инициировано обновление события с id {} администратором, изменения - {}", eventId, update);
         Event event = findEntityIn(eventRepository, eventId, Entities.EVENT);
         EventStatus status = changeEventStatus(event, update);
 

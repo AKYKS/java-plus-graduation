@@ -3,14 +3,14 @@ package ru.practicum.explorewithme.dto.compilation;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Builder;
+import lombok.Data;
 import lombok.Getter;
 import lombok.ToString;
 
 import java.util.List;
 
 @Builder
-@Getter
-@ToString
+@Data
 public class NewCompilationDto {
     private List<Long> events;
     private boolean pinned;

@@ -1,17 +1,13 @@
 package ru.practicum.explorewithme.dto.compilation;
 
-import lombok.Builder;
-import lombok.Getter;
-import lombok.Setter;
-import lombok.ToString;
+import lombok.*;
 import ru.practicum.explorewithme.dto.event.EventShortDto;
 
 import java.util.ArrayList;
 import java.util.List;
 
 @Builder
-@Getter
-@ToString
+@Data
 public class CompilationDto {
     @Setter
     @Builder.Default

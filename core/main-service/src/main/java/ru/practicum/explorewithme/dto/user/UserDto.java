@@ -1,12 +1,10 @@
 package ru.practicum.explorewithme.dto.user;
 
 import lombok.Builder;
-import lombok.Getter;
-import lombok.ToString;
+import lombok.Data;
 
-@Getter
 @Builder
-@ToString
+@Data
 public class UserDto {
     private Long id;
     private String name;

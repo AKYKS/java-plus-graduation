@@ -2,14 +2,12 @@ package ru.practicum.explorewithme.dto.request;
 
 import jakarta.validation.constraints.NotNull;
 import lombok.Builder;
-import lombok.Getter;
-import lombok.ToString;
+import lombok.Data;
 
 import java.util.List;
 
 @Builder
-@Getter
-@ToString
+@Data
 public class UpdateRequestStatusDto {
     List<Long> requestIds;
     @NotNull

@@ -1,5 +1,6 @@
 package ru.practicum.explorewithme.controller.priv;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -29,7 +30,7 @@ public class PrivateCommentController {
     @PostMapping(URL_EVENTS + "/{" + ID_EVENT + "}" + URL_COMMENTS)
     public ResponseEntity<CommentShortDto> createComment(@PathVariable long userId,
                                                          @PathVariable long eventId,
-                                                         @RequestBody NewCommentDto body) {
+                                                         @RequestBody @Valid NewCommentDto body) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(commentService.createComment(userId, eventId, body));
     }

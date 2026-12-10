@@ -32,7 +32,7 @@ public class RequestServiceImpl extends ServiceBase implements RequestService {
 
     @Override
     public List<RequestDto> getRequestsToUsersEvent(long eventId) {
-        log.trace("Инициировано получение запросов к событию с id {}", eventId);
+        log.debug("Инициировано получение запросов к событию с id {}", eventId);
         List<Request> requests = requestRepository.findByEventId(eventId);
         log.debug("Получен список запросов {}", requests);
         return requests.stream()
@@ -49,7 +49,7 @@ public class RequestServiceImpl extends ServiceBase implements RequestService {
     @Override
     @Transactional
     public List<RequestDto> changeRequestStatuses(List<Long> requestIds, RequestStatus status) {
-        log.trace("Инициировано изменение статусов на {} к списку запросов {}", status, requestIds);
+        log.debug("Инициировано изменение статусов на {} к списку запросов {}", status, requestIds);
         List<Request> requests = requestRepository.findByIdIn(requestIds);
         Optional<Long> nonPendingRequestId = requests.stream()
                 .filter(request -> !request.getStatus().equals(RequestStatus.PENDING))
@@ -76,7 +76,7 @@ public class RequestServiceImpl extends ServiceBase implements RequestService {
     @Override
     @Transactional
     public RequestDto create(long userId, long eventId) {
-        log.trace("Инициировано создание запроса у пользователя с id {} для события с id {}", userId, eventId);
+        log.debug("Инициировано создание запроса у пользователя с id {} для события с id {}", userId, eventId);
         if (requestRepository.existsByEventIdAndRequesterId(eventId, userId)) {
             throw new DuplicatedDataException(Entities.REQUEST.name(), "eventId and userId", eventId);
         }
@@ -109,7 +109,7 @@ public class RequestServiceImpl extends ServiceBase implements RequestService {
     @Override
     @Transactional
     public RequestDto cancelRequest(long userId, long requestId) {
-        log.trace("Инициирована отмена запроса с id {} у пользователя с id {}", userId, requestId);
+        log.debug("Инициирована отмена запроса с id {} у пользователя с id {}", userId, requestId);
         Request request = findEntityIn(requestRepository, requestId, Entities.REQUEST);
 
         if (request.getStatus().equals(RequestStatus.CONFIRMED)) {
@@ -131,7 +131,7 @@ public class RequestServiceImpl extends ServiceBase implements RequestService {
 
     @Override
     public List<RequestDto> getUserRequests(long requesterId) {
-        log.trace("Инициировано получение запросов пользователя с id {}", requesterId);
+        log.debug("Инициировано получение запросов пользователя с id {}", requesterId);
         List<Request> requests = requestRepository.findByRequesterIdOrderByCreatedDesc(requesterId);
         log.debug("Получены запросы пользователя {}", requests);
         return requests.stream()
