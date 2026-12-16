@@ -30,8 +30,8 @@ import java.util.List;
 @RequiredArgsConstructor
 public class CommentServiceImpl implements CommentService {
     private final CommentRepository commentRepository;
-    private final CommentUserClient commentUserClient;
-    private final CommentEventClient commentEventClient;
+    private final CommentUserClient userClient;
+    private final CommentEventClient eventClient;
 
     @Override
     public List<CommentShortDto> getComments(long eventId, int from, int size) {
@@ -74,7 +74,7 @@ public class CommentServiceImpl implements CommentService {
         log.debug("Инициирована модерация комментария с id {} администратором с id {}", commentId, adminId);
         LocalDateTime now = LocalDateTime.now();
         checkUserExistence(adminId);
-        CommentUserDto admin = commentUserClient.getUserById(adminId);
+        CommentUserDto admin = userClient.getUserById(adminId);
         Comment comment = findComment(commentId);
 
         if (action.equals(ModerationAction.APPROVE)) {
@@ -98,7 +98,7 @@ public class CommentServiceImpl implements CommentService {
     }
 
     private void checkUserExistence(long userId) {
-        boolean isUserExists = commentUserClient.existsById(userId);
+        boolean isUserExists = userClient.existsById(userId);
         if (!isUserExists) {
             throw new UserNotFoundException(userId);
         }
@@ -156,9 +156,9 @@ public class CommentServiceImpl implements CommentService {
 
     private CommentExtra aggregateExtra(long userId, long eventId) {
         CommentExtra.CommentExtraBuilder extraBuilder = CommentExtra.builder();
-        CommentUserDto author = commentUserClient.getUserById(userId);
+        CommentUserDto author = userClient.getUserById(userId);
         extraBuilder.authorId(author.getId());
-        CommentEventDto event = commentEventClient.getEventById(eventId);
+        CommentEventDto event = eventClient.getEventById(eventId);
         extraBuilder.eventId(event.getId());
         return extraBuilder.build();
     }

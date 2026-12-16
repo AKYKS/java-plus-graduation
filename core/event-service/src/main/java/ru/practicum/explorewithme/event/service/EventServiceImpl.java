@@ -2,6 +2,7 @@ package ru.practicum.explorewithme.event.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -36,6 +37,7 @@ import ru.practicum.explorewithme.stats.ViewStatsResponse;
 
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import static ru.practicum.explorewithme.common.controller.ControllerConstants.URL_EVENTS;
@@ -45,7 +47,8 @@ import static ru.practicum.explorewithme.common.controller.ControllerConstants.U
 @Transactional(readOnly = true)
 @Slf4j
 public class EventServiceImpl implements EventService {
-    private static final String APP_NAME = "event-service";
+    @Value("${spring.application.name}")
+    private String appName;
     private static final int ADMIN_MIN_OFFSET = 1;
 
     private final EventRepository eventRepository;
@@ -68,23 +71,34 @@ public class EventServiceImpl implements EventService {
 
     private List<EventDto> getEventsWithStats(List<Event> events, StatsClient statsClient) {
         Map<String, Long> viewsByUri = getStats(statsClient, events);
-        List<EventDto> mappedEvents = events.stream()
+
+        Map<Long, EventCategoryDto> categoriesById = events.stream()
+                .map(Event::getCategoryId)
+                .distinct()
+                .collect(Collectors.toMap(
+                        Function.identity(),
+                        eventCategoryClient::getCategoryById
+                ));
+
+        Map<Long, EventUserDto> initiatorsById = events.stream()
+                .map(Event::getInitiatorId)
+                .distinct()
+                .collect(Collectors.toMap(
+                        Function.identity(),
+                        eventUserClient::getUserById
+                ));
+
+        return events.stream()
                 .map(event -> {
-                    EventCategoryDto category = eventCategoryClient.getCategoryById(event.getCategoryId());
-                    EventUserDto initiator = eventUserClient.getUserById(event.getInitiatorId());
+                    EventCategoryDto category = categoriesById.get(event.getCategoryId());
+                    EventUserDto initiator = initiatorsById.get(event.getInitiatorId());
                     Location location = LocationMapper.toLocation(event.getLocation());
                     EventDto eventDto = EventMapper.toEventDto(event);
                     setNestedClassesValues(eventDto, category, initiator, location);
+                    eventDto.setViews(getViews(eventDto, viewsByUri));
                     return eventDto;
                 })
                 .toList();
-
-        mappedEvents.forEach(eventDto -> {
-            long views = getViews(eventDto, viewsByUri);
-            eventDto.setViews(views);
-        });
-        log.debug("К событиям {} добавлено количество просмотров", mappedEvents);
-        return mappedEvents;
     }
 
     private Map<String, Long> getStats(StatsClient statsClient, List<Event> events) {
@@ -402,7 +416,7 @@ public class EventServiceImpl implements EventService {
 
     private void saveHit(String ip, String uri) {
         statsClient.addStatistics(EndpointHitRequest.builder()
-                .app(APP_NAME)
+                .app(appName)
                 .uri(uri)
                 .ip(ip)
                 .timestamp(LocalDateTime.now())

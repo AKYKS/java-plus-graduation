@@ -18,6 +18,9 @@ import ru.practicum.explorewithme.compilations.repository.CompilationRepository;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -41,7 +44,7 @@ public class CompilationsServiceImpl implements CompilationsService {
     }
 
     private List<CompilationEventDto> getEvents(List<Long> eventIds) {
-        if (eventIds == null) {
+        if (eventIds == null || eventIds.isEmpty()) {
             return List.of();
         }
         return compilationEventClient.getEventsByIds(eventIds);
@@ -145,14 +148,28 @@ public class CompilationsServiceImpl implements CompilationsService {
     }
 
     private Map<Compilation, List<CompilationEventDto>> getCompilationsEvents(List<Compilation> compilations) {
-        Map<Compilation, List<CompilationEventDto>> result = new HashMap<>();
-        compilations.forEach(
-                compilation -> {
-                    List<CompilationEventDto> events = getEventsOf(compilation);
-                    result.put(compilation, events);
-                }
-        );
-        return result;
+        List<Long> allEventIds = compilations.stream()
+                .flatMap(compilation -> compilation.getEvents().stream())
+                .map(CompilationEvent::getEventId)
+                .distinct()
+                .toList();
+
+        if (allEventIds.isEmpty()) {
+            return Map.of();
+        }
+
+        Map<Long, CompilationEventDto> eventsById = getEvents(allEventIds).stream()
+                .collect(Collectors.toMap(CompilationEventDto::getId, Function.identity()));
+
+        return compilations.stream()
+                .collect(Collectors.toMap(
+                        Function.identity(),
+                        compilation -> compilation.getEvents().stream()
+                                .map(CompilationEvent::getEventId)
+                                .map(eventsById::get)
+                                .filter(Objects::nonNull)
+                                .toList()
+                ));
     }
 
     @Override
