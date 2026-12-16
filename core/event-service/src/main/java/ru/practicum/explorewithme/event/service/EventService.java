@@ -41,7 +41,5 @@ public interface EventService {
 
     InternalEventDto getEventInternal(long eventId);
 
-    Boolean existsByCategoryIdInternal(long catId);
-
-    List<InternalEventDto> getEventsByIdsInternal(List<Long> ids);
+    List<EventShortDto> getEventShortDtosByIds(List<Long> ids);
 }

@@ -23,16 +23,4 @@ public class InternalEventController {
         return ResponseEntity.status(HttpStatus.OK)
                 .body(eventService.getEventInternal(eventId));
     }
-
-    @GetMapping(URL_EXISTS + URL_CATEGORIES + "/{" + ID_CATEGORY + "}")
-    public ResponseEntity<Boolean> existsByCategoryId(@PathVariable(name = ID_CATEGORY) long catId) {
-        return ResponseEntity.status(HttpStatus.OK)
-                .body(eventService.existsByCategoryIdInternal(catId));
-    }
-
-    @GetMapping
-    public ResponseEntity<List<InternalEventDto>> getEventsByIds(@RequestParam(name = PARAM_IDS) List<Long> ids) {
-        return ResponseEntity.status(HttpStatus.OK)
-                .body(eventService.getEventsByIdsInternal(ids));
-    }
 }

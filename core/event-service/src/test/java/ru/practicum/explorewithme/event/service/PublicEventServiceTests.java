@@ -7,16 +7,16 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.jpa.domain.Specification;
 import ru.practicum.explorewithme.StatsClient;
+import ru.practicum.explorewithme.category.entity.Category;
+import ru.practicum.explorewithme.category.repository.CategoryRepository;
 import ru.practicum.explorewithme.common.dto.EventStatus;
 import ru.practicum.explorewithme.common.dto.PublicEventSort;
 import ru.practicum.explorewithme.event.dto.EventDto;
 import ru.practicum.explorewithme.event.dto.EventShortDto;
 import ru.practicum.explorewithme.event.entity.Event;
 import ru.practicum.explorewithme.event.entity.LocationEmbeddable;
-import ru.practicum.explorewithme.event.feign.EventCategoryClient;
 import ru.practicum.explorewithme.event.feign.EventRequestClient;
 import ru.practicum.explorewithme.event.feign.EventUserClient;
-import ru.practicum.explorewithme.event.feign.dto.EventCategoryDto;
 import ru.practicum.explorewithme.event.repository.EventRepository;
 import ru.practicum.explorewithme.hit.EndpointHitRequest;
 import ru.practicum.explorewithme.stats.ViewStatsResponse;
@@ -44,7 +44,7 @@ class PublicEventServiceTests {
     private EventRepository eventRepository;
 
     @Mock
-    private EventCategoryClient eventCategoryClient;
+    private CategoryRepository categoryRepository;
 
     @Mock
     private EventUserClient eventUserClient;
@@ -119,12 +119,12 @@ class PublicEventServiceTests {
         when(eventRequestClient.getConfirmedRequestsCount(anyList())).thenReturn(Map.of());
         Event event = createEvent(3L, "Published event", EventStatus.PUBLISHED);
         when(eventRepository.findByIdAndStatus(3L, EventStatus.PUBLISHED)).thenReturn(Optional.of(event));
-        when(eventCategoryClient.getCategoryById(anyLong())).thenReturn(
-                EventCategoryDto.builder()
+        when(categoryRepository.findById(CATEGORY_ID)).thenReturn(Optional.of(
+                Category.builder()
                         .id(CATEGORY_ID)
                         .name("Category Name")
                         .build()
-        );
+        ));
         when(statsClient.getStatistics(any(LocalDateTime.class), any(LocalDateTime.class), anyList(), eq(true)))
                 .thenReturn(List.of(new ViewStatsResponse("ewm-main-service", "/events/3", 33L)));
 

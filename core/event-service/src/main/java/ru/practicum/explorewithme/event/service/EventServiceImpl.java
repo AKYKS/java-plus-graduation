@@ -11,6 +11,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import ru.practicum.explorewithme.StatsClient;
+import ru.practicum.explorewithme.category.dto.CategoryDto;
+import ru.practicum.explorewithme.category.exception.CategoryNotFoundException;
+import ru.practicum.explorewithme.category.mapper.CategoryMapper;
+import ru.practicum.explorewithme.category.repository.CategoryRepository;
 import ru.practicum.explorewithme.common.dto.*;
 import ru.practicum.explorewithme.common.pagination.OffsetPageRequest;
 import ru.practicum.explorewithme.event.dto.*;
@@ -20,10 +24,8 @@ import ru.practicum.explorewithme.event.exception.EarlyDateException;
 import ru.practicum.explorewithme.event.exception.EventNotFoundException;
 import ru.practicum.explorewithme.event.exception.UnavailableUpdateEventException;
 import ru.practicum.explorewithme.event.exception.WrongDateIntervalException;
-import ru.practicum.explorewithme.event.feign.EventCategoryClient;
 import ru.practicum.explorewithme.event.feign.EventRequestClient;
 import ru.practicum.explorewithme.event.feign.EventUserClient;
-import ru.practicum.explorewithme.event.feign.dto.EventCategoryDto;
 import ru.practicum.explorewithme.event.feign.dto.EventUserDto;
 import ru.practicum.explorewithme.event.mapper.EventMapper;
 import ru.practicum.explorewithme.event.mapper.LocationMapper;
@@ -35,7 +37,6 @@ import ru.practicum.explorewithme.stats.ViewStatsResponse;
 
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import static ru.practicum.explorewithme.common.controller.ControllerConstants.URL_EVENTS;
@@ -50,7 +51,7 @@ public class EventServiceImpl implements EventService {
     private static final int ADMIN_MIN_OFFSET = 1;
 
     private final EventRepository eventRepository;
-    private final EventCategoryClient eventCategoryClient;
+    private final CategoryRepository categoryRepository;
     private final EventUserClient eventUserClient;
     private final EventRequestClient eventRequestClient;
     private final StatsClient statsClient;
@@ -75,11 +76,13 @@ public class EventServiceImpl implements EventService {
                 .toList();
         Map<Long, Long> confirmedByEventId = eventRequestClient.getConfirmedRequestsCount(eventIds);
 
-        Map<Long, EventCategoryDto> categoriesById = new HashMap<>();
+        Map<Long, CategoryDto> categoriesById = new HashMap<>();
         events.stream()
                 .map(Event::getCategoryId)
                 .distinct()
-                .forEach(id -> categoriesById.put(id, eventCategoryClient.getCategoryById(id)));
+                .forEach(id -> categoryRepository.findById(id)
+                        .map(CategoryMapper::toCategoryDto)
+                        .ifPresent(cat -> categoriesById.put(id, cat)));
 
         Map<Long, EventUserDto> initiatorsById = new HashMap<>();
         events.stream()
@@ -89,7 +92,7 @@ public class EventServiceImpl implements EventService {
 
         return events.stream()
                 .map(event -> {
-                    EventCategoryDto category = categoriesById.get(event.getCategoryId());
+                    CategoryDto category = categoriesById.get(event.getCategoryId());
                     EventUserDto initiator = initiatorsById.get(event.getInitiatorId());
                     Location location = LocationMapper.toLocation(event.getLocation());
                     EventDto eventDto = EventMapper.toEventDto(event);
@@ -128,7 +131,7 @@ public class EventServiceImpl implements EventService {
     }
 
     private void setNestedClassesValues(EventDto event,
-                                        EventCategoryDto category,
+                                        CategoryDto category,
                                         EventUserDto initiator,
                                         Location location) {
         event.setCategory(category);
@@ -158,7 +161,9 @@ public class EventServiceImpl implements EventService {
 
     private EventExtra aggregateExtra(long userId, NewEventDto newEventDto) {
         EventExtra.EventExtraBuilder extraBuilder = EventExtra.builder();
-        EventCategoryDto categoryInfo = eventCategoryClient.getCategoryById(newEventDto.getCategory());
+        CategoryDto categoryInfo = categoryRepository.findById(newEventDto.getCategory())
+                .map(CategoryMapper::toCategoryDto)
+                .orElseThrow(() -> new CategoryNotFoundException(newEventDto.getCategory()));
         extraBuilder.category(categoryInfo);
         EventUserDto userInfo = eventUserClient.getUserById(userId);
         extraBuilder.initiator(userInfo);
@@ -438,23 +443,6 @@ public class EventServiceImpl implements EventService {
         return EventMapper.toInternalEventDto(event);
     }
 
-    @Override
-    public Boolean existsByCategoryIdInternal(long catId) {
-        return eventRepository.existsByCategoryId(catId);
-    }
-
-    @Override
-    public List<InternalEventDto> getEventsByIdsInternal(List<Long> ids) {
-        if (ids.isEmpty()) {
-            return List.of();
-        }
-        List<Event> result = eventRepository.findByIdIn(ids);
-        checkEventsPresent(ids, result);
-        return result.stream()
-                .map(EventMapper::toInternalEventDto)
-                .toList();
-    }
-
     private void checkEventsPresent(List<Long> ids, List<Event> events) {
         Set<Long> foundIds = events.stream()
                 .map(Event::getId)
@@ -465,5 +453,17 @@ public class EventServiceImpl implements EventService {
         if (!missingIds.isEmpty()) {
             throw new EventNotFoundException(missingIds.getFirst());
         }
+    }
+
+    @Override
+    public List<EventShortDto> getEventShortDtosByIds(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        List<Event> result = eventRepository.findByIdIn(ids);
+        checkEventsPresent(ids, result);
+        return getEventsWithStats(result, statsClient).stream()
+                .map(EventMapper::toEventShortDto)
+                .toList();
     }
 }

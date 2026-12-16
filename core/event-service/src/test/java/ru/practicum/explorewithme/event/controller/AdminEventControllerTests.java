@@ -8,12 +8,12 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import ru.practicum.explorewithme.category.dto.CategoryDto;
 import ru.practicum.explorewithme.common.dto.AdminEventUpdateAction;
 import ru.practicum.explorewithme.common.dto.EventStatus;
 import ru.practicum.explorewithme.event.dto.Location;
 import ru.practicum.explorewithme.event.dto.AdminUpdateEventDto;
 import ru.practicum.explorewithme.event.dto.EventDto;
-import ru.practicum.explorewithme.event.feign.dto.EventCategoryDto;
 import ru.practicum.explorewithme.event.feign.dto.EventUserDto;
 import ru.practicum.explorewithme.event.service.EventService;
 
@@ -50,7 +50,7 @@ public class AdminEventControllerTests {
         LocalDateTime time = LocalDateTime.of(2026, 8, 10, 14, 0, 0);
         LocalDateTime created = LocalDateTime.of(2026, 7, 10, 14, 0, 0);
         Location location = new Location(1, 1);
-        EventCategoryDto categoryDto = EventCategoryDto.builder()
+        CategoryDto categoryDto = CategoryDto.builder()
                 .id(1L)
                 .name("Name")
                 .build();

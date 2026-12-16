@@ -18,8 +18,6 @@
         <module>request-service</module>
         <module>comment-service</module>
         <module>user-service</module>
-        <module>category-service</module>
-        <module>compilation-service</module>
     </modules>
 
     <dependencies>

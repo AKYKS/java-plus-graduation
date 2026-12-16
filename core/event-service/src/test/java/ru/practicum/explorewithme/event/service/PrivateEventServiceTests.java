@@ -14,6 +14,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import ru.practicum.explorewithme.StatsClient;
+import ru.practicum.explorewithme.category.entity.Category;
+import ru.practicum.explorewithme.category.repository.CategoryRepository;
 import ru.practicum.explorewithme.common.dto.AdminEventUpdateAction;
 import ru.practicum.explorewithme.common.dto.EventStatus;
 import ru.practicum.explorewithme.common.dto.UserEventUpdateAction;
@@ -22,13 +24,10 @@ import ru.practicum.explorewithme.event.entity.Event;
 import ru.practicum.explorewithme.event.entity.LocationEmbeddable;
 import ru.practicum.explorewithme.event.exception.EventNotFoundException;
 import ru.practicum.explorewithme.event.exception.UnavailableUpdateEventException;
-import ru.practicum.explorewithme.event.feign.EventCategoryClient;
 import ru.practicum.explorewithme.event.feign.EventRequestClient;
 import ru.practicum.explorewithme.event.feign.EventUserClient;
-import ru.practicum.explorewithme.event.feign.dto.EventCategoryDto;
 import ru.practicum.explorewithme.event.feign.dto.EventUserDto;
 import ru.practicum.explorewithme.event.repository.EventRepository;
-import ru.practicum.explorewithme.event.repository.specification.AdminEventSearchSpecification;
 import ru.practicum.explorewithme.stats.ViewStatsResponse;
 
 import java.time.LocalDateTime;
@@ -54,7 +53,7 @@ class PrivateEventServiceTests {
     private EventRepository eventRepository;
 
     @Mock
-    private EventCategoryClient eventCategoryClient;
+    private CategoryRepository categoryRepository;
 
     @Mock
     private EventUserClient eventUserClient;
@@ -130,10 +129,10 @@ class PrivateEventServiceTests {
     @Test
     void createEvent_createsEventWithCorrectFields() {
         Event expectedEvent = createTestEvent(EVENT_ID, USER_ID, CATEGORY_ID, EventStatus.PENDING);
-        EventCategoryDto category = createTestCategory(CATEGORY_ID);
+        Category category = Category.builder().id(CATEGORY_ID).name("Test Category").build();
         EventUserDto initiator = createTestUser(USER_ID);
 
-        when(eventCategoryClient.getCategoryById(newEventDto.getCategory())).thenReturn(category);
+        when(categoryRepository.findById(newEventDto.getCategory())).thenReturn(Optional.of(category));
         when(eventUserClient.getUserById(USER_ID)).thenReturn(initiator);
         when(eventRepository.save(any(Event.class))).thenReturn(expectedEvent);
 
@@ -142,7 +141,7 @@ class PrivateEventServiceTests {
         assertThat(result.getId()).isEqualTo(expectedEvent.getId());
         assertThat(result.getStatus()).isEqualTo(EventStatus.PENDING);
 
-        verify(eventCategoryClient).getCategoryById(newEventDto.getCategory());
+        verify(categoryRepository).findById(newEventDto.getCategory());
         verify(eventUserClient).getUserById(USER_ID);
         verify(eventRepository).save(any(Event.class));
     }
@@ -360,7 +359,7 @@ class PrivateEventServiceTests {
     }
 
     private Event createTestEvent(long eventId, long userId, long categoryId, EventStatus status) {
-        EventCategoryDto category = createTestCategory(categoryId);
+        Category category = Category.builder().id(categoryId).name("Test Category").build();
         EventUserDto initiator = createTestUser(userId);
         LocationEmbeddable location = new LocationEmbeddable(1.0, 1.0);
 
@@ -379,13 +378,6 @@ class PrivateEventServiceTests {
                 .requestModeration(true)
                 .status(status)
                 .title("Test Event Title")
-                .build();
-    }
-
-    private EventCategoryDto createTestCategory(long categoryId) {
-        return EventCategoryDto.builder()
-                .id(categoryId)
-                .name("Test Category")
                 .build();
     }
 
