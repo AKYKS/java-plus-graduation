@@ -8,7 +8,6 @@ import ru.practicum.explorewithme.common.dto.EventStatus;
 @Data
 public class InternalEventDto {
     private long id;
-    private int confirmedRequests;
     private Long initiatorId;
     private int participantLimit;
     private boolean requestModeration;

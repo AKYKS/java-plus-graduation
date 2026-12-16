@@ -16,7 +16,6 @@ import org.springframework.data.jpa.domain.Specification;
 import ru.practicum.explorewithme.StatsClient;
 import ru.practicum.explorewithme.common.dto.AdminEventUpdateAction;
 import ru.practicum.explorewithme.common.dto.EventStatus;
-import ru.practicum.explorewithme.common.dto.RequestStatus;
 import ru.practicum.explorewithme.common.dto.UserEventUpdateAction;
 import ru.practicum.explorewithme.event.dto.*;
 import ru.practicum.explorewithme.event.entity.Event;
@@ -27,7 +26,6 @@ import ru.practicum.explorewithme.event.feign.EventCategoryClient;
 import ru.practicum.explorewithme.event.feign.EventRequestClient;
 import ru.practicum.explorewithme.event.feign.EventUserClient;
 import ru.practicum.explorewithme.event.feign.dto.EventCategoryDto;
-import ru.practicum.explorewithme.event.feign.dto.EventRequestDto;
 import ru.practicum.explorewithme.event.feign.dto.EventUserDto;
 import ru.practicum.explorewithme.event.repository.EventRepository;
 import ru.practicum.explorewithme.event.repository.specification.AdminEventSearchSpecification;
@@ -36,6 +34,7 @@ import ru.practicum.explorewithme.stats.ViewStatsResponse;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.AssertionsForClassTypes.assertThatThrownBy;
@@ -66,16 +65,12 @@ class PrivateEventServiceTests {
     @Mock
     private StatsClient statsClient;
 
-    @Mock
-    private AdminEventSearchSpecification spec;
-
     private static final long USER_ID = 1L;
     private static final long EVENT_ID = 1L;
     private static final long CATEGORY_ID = 1L;
 
     private NewEventDto newEventDto;
     private UserUpdateEventDto userUpdateEventDto;
-    private UpdateRequestStatusDto updateRequestStatusDto;
 
     @BeforeEach
     void setUp() {
@@ -95,11 +90,6 @@ class PrivateEventServiceTests {
         userUpdateEventDto = UserUpdateEventDto.builder()
                 .title("Updated Title")
                 .status(UserEventUpdateAction.SEND_TO_REVIEW)
-                .build();
-
-        updateRequestStatusDto = UpdateRequestStatusDto.builder()
-                .status(RequestStatus.CONFIRMED)
-                .requestIds(List.of(1L, 2L))
                 .build();
     }
 
@@ -159,6 +149,7 @@ class PrivateEventServiceTests {
 
     @Test
     void getEvent_returnsEventDtoWithStats() {
+        when(eventRequestClient.getConfirmedRequestsCount(anyList())).thenReturn(Map.of());
         Event event = createTestEvent(EVENT_ID, USER_ID, CATEGORY_ID, EventStatus.PENDING);
 
         String uri = "/events/" + EVENT_ID;
@@ -240,119 +231,6 @@ class PrivateEventServiceTests {
     }
 
     @Test
-    void getRequests_returnsRequestsFromRequestService() {
-        long requestId = 10L;
-        Event event = createTestEvent(EVENT_ID, USER_ID, CATEGORY_ID, EventStatus.PUBLISHED);
-        EventRequestDto requestDto = createTestRequestDto(requestId, EVENT_ID, USER_ID, RequestStatus.PENDING);
-        List<EventRequestDto> requests = List.of(requestDto);
-
-        when(eventRepository.existsByIdAndInitiatorId(EVENT_ID, USER_ID)).thenReturn(true);
-        when(eventRepository.findById(EVENT_ID)).thenReturn(Optional.of(event));
-        when(eventRequestClient.getRequests(anyLong())).thenReturn(requests);
-
-        List<EventRequestDto> result = eventService.getRequests(USER_ID, EVENT_ID);
-
-        assertThat(result).isEqualTo(requests);
-        verify(eventRequestClient).getRequests(anyLong());
-    }
-
-    @Test
-    void getRequests_throwsNotFoundException_whenEventDoesNotExist() {
-        when(eventRepository.existsByIdAndInitiatorId(EVENT_ID, USER_ID)).thenReturn(false);
-
-        assertThrows(EventNotFoundException.class, () -> eventService.getRequests(USER_ID, EVENT_ID));
-    }
-
-    @Test
-    void updateRequestStatuses_confirmsSomeAndRejectsOthers_whenLimitReached() {
-        long requestId1 = 1L;
-        long requestId2 = 2L;
-        long requestId3 = 3L;
-        List<Long> ids = List.of(requestId1, requestId2, requestId3);
-        Event event = createTestEvent(EVENT_ID, USER_ID, CATEGORY_ID, EventStatus.PUBLISHED);
-        event.setParticipantLimit(3);
-        event.setConfirmedRequests(2);
-
-        UpdateRequestStatusDto update = createTestUpdateRequestStatusDto(ids, RequestStatus.CONFIRMED);
-
-        when(eventRepository.findByIdAndInitiatorId(EVENT_ID, USER_ID)).thenReturn(Optional.of(event));
-
-        EventRequestDto confirmed = createTestRequestDto(requestId1, EVENT_ID, 1L, RequestStatus.CONFIRMED);
-        EventRequestDto rejected1 = createTestRequestDto(requestId2, EVENT_ID, 2L, RequestStatus.REJECTED);
-        EventRequestDto rejected2 = createTestRequestDto(requestId3, EVENT_ID, 3L, RequestStatus.REJECTED);
-
-        when(eventRequestClient.changeRequestStatuses(List.of(1L), RequestStatus.CONFIRMED))
-                .thenReturn(List.of(confirmed));
-        when(eventRequestClient.changeRequestStatuses(List.of(2L, 3L), RequestStatus.REJECTED))
-                .thenReturn(List.of(rejected1, rejected2));
-
-        ChangedRequestStatusesDto result = eventService.updateRequestStatuses(USER_ID, EVENT_ID, update);
-
-        assertThat(result.getConfirmedRequests()).hasSize(1).contains(confirmed);
-        assertThat(result.getRejectedRequests()).hasSize(2).contains(rejected1, rejected2);
-        assertThat(event.getConfirmedRequests()).isEqualTo(3);
-
-        verify(eventRepository).save(event);
-    }
-
-    @Test
-    void updateRequestStatuses_rejectsAll_whenNoSpotsAvailable() {
-        long requestId1 = 1L;
-        long requestId2 = 2L;
-        long requestId3 = 3L;
-        List<Long> ids = List.of(requestId1, requestId2, requestId3);
-        Event event = createTestEvent(EVENT_ID, USER_ID, CATEGORY_ID, EventStatus.PUBLISHED);
-        event.setParticipantLimit(2);
-        event.setConfirmedRequests(2);
-
-        UpdateRequestStatusDto update = createTestUpdateRequestStatusDto(ids, RequestStatus.CONFIRMED);
-
-        when(eventRepository.findByIdAndInitiatorId(EVENT_ID, USER_ID)).thenReturn(Optional.of(event));
-
-        assertThrows(UnavailableUpdateEventException.class,
-                () -> eventService.updateRequestStatuses(USER_ID, EVENT_ID, update));
-    }
-
-    @Test
-    void updateRequestStatuses_allowsAll_whenNoLimitOrNoModeration() {
-        long requestId1 = 1L;
-        long requestId2 = 2L;
-        long requestId3 = 3L;
-        List<Long> ids = List.of(requestId1, requestId2, requestId3);
-        Event event = createTestEvent(EVENT_ID, USER_ID, CATEGORY_ID, EventStatus.PUBLISHED);
-        event.setParticipantLimit(0);
-        event.setRequestModeration(false);
-        EventDto eventDto = EventDto.builder()
-                .id(EVENT_ID)
-                .build();
-        EventUserDto requester1 = EventUserDto.builder()
-                .id(1L)
-                .build();
-        EventUserDto requester2 = EventUserDto.builder()
-                .id(2L)
-                .build();
-        EventUserDto requester3 = EventUserDto.builder()
-                .id(3L)
-                .build();
-
-        UpdateRequestStatusDto update = createTestUpdateRequestStatusDto(ids, RequestStatus.CONFIRMED);
-
-        EventRequestDto confirmed1 = createTestRequestDto(requestId1, EVENT_ID, 1L, RequestStatus.CONFIRMED);
-        EventRequestDto confirmed2 = createTestRequestDto(requestId2, EVENT_ID, 2L, RequestStatus.CONFIRMED);
-        EventRequestDto confirmed3 = createTestRequestDto(requestId3, EVENT_ID, 3L, RequestStatus.CONFIRMED);
-
-        when(eventRepository.findByIdAndInitiatorId(EVENT_ID, USER_ID)).thenReturn(Optional.of(event));
-        when(eventRequestClient.changeRequestStatuses(ids, RequestStatus.CONFIRMED)).thenReturn(List.of(confirmed1, confirmed2, confirmed3));
-
-        ChangedRequestStatusesDto result = eventService.updateRequestStatuses(USER_ID, EVENT_ID, update);
-
-        assertThat(result.getConfirmedRequests()).containsExactlyInAnyOrder(confirmed1, confirmed2, confirmed3);
-        assertThat(result.getRejectedRequests()).isEmpty();
-
-        verify(eventRepository, times(1)).save(event);
-    }
-
-    @Test
     void searchEvents_filtersAndPagination_returnsCorrectPage() {
         // Arrange
         List<Long> users = List.of(1L, 2L);
@@ -421,7 +299,6 @@ class PrivateEventServiceTests {
 
         Event event = createTestEvent(eventId, initiatorId, 3L, EventStatus.PENDING);
         event.setParticipantLimit(10);
-        event.setConfirmedRequests(2);
 
         AdminUpdateEventDto body = createUpdateEventDto(AdminEventUpdateAction.PUBLISH_EVENT);
 
@@ -491,7 +368,6 @@ class PrivateEventServiceTests {
                 .id(eventId)
                 .annotation("Test annotation")
                 .categoryId(category.getId())
-                .confirmedRequests(0)
                 .createdOn(LocalDateTime.now())
                 .description("Test description")
                 .eventDate(LocalDateTime.now().plusHours(3))
@@ -520,20 +396,6 @@ class PrivateEventServiceTests {
                 .build();
     }
 
-    private NewEventDto createTestNewEventDto(Long categoryId, LocalDateTime time) {
-        return NewEventDto.builder()
-                .annotation("Test annotation for event creation. It must be at least 20 characters long, so we are adding some extra text here to meet the requirement.")
-                .category(categoryId)
-                .description("Detailed description of the event. Validation requires minimum 20 characters, so this sentence is intentionally long enough to pass the Size constraint.")
-                .eventDate(time)
-                .location(new Location(55.7558, 37.6176))
-                .paid(false)
-                .participantLimit(10)
-                .requestModeration(true)
-                .title("Test Event Title")
-                .build();
-    }
-
     private UserUpdateEventDto createTestUpdateEventDto(UserEventUpdateAction action) {
         return UserUpdateEventDto.builder()
                 .annotation("Updated annotation text that meets the minimum length of 20 characters requirement for validation.")
@@ -546,23 +408,6 @@ class PrivateEventServiceTests {
                 .requestModeration(false)
                 .status(action)
                 .title("Updated Event Title")
-                .build();
-    }
-
-    private EventRequestDto createTestRequestDto(long requestId, Long event, Long requester, RequestStatus status) {
-        return EventRequestDto.builder()
-                .id(requestId)
-                .event(event)
-                .requester(requester)
-                .created(LocalDateTime.now())
-                .status(status)
-                .build();
-    }
-
-    private UpdateRequestStatusDto createTestUpdateRequestStatusDto(List<Long> requestIds, RequestStatus status) {
-        return UpdateRequestStatusDto.builder()
-                .requestIds(requestIds)
-                .status(status)
                 .build();
     }
 

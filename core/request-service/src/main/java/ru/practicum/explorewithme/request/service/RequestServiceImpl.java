@@ -6,10 +6,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.practicum.explorewithme.common.dto.EventStatus;
 import ru.practicum.explorewithme.common.dto.RequestStatus;
+import ru.practicum.explorewithme.request.dto.ChangedRequestStatusesDto;
 import ru.practicum.explorewithme.request.dto.RequestDto;
+import ru.practicum.explorewithme.request.dto.UpdateRequestStatusDto;
 import ru.practicum.explorewithme.request.entity.Request;
 import ru.practicum.explorewithme.request.exception.ConfirmedRequestException;
 import ru.practicum.explorewithme.request.exception.DuplicatedIdsException;
+import ru.practicum.explorewithme.request.exception.EventNotFoundException;
 import ru.practicum.explorewithme.request.exception.RequestNotFoundException;
 import ru.practicum.explorewithme.request.exception.UnavailableUpdateRequestException;
 import ru.practicum.explorewithme.request.feign.RequestEventClient;
@@ -19,7 +22,9 @@ import ru.practicum.explorewithme.request.repository.RequestRepository;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -30,8 +35,24 @@ public class RequestServiceImpl implements RequestService {
     private final RequestEventClient requestEventClient;
 
     @Override
-    public List<RequestDto> getRequestsInternal(long eventId) {
-        log.debug("Инициировано получение запросов к событию с id {}", eventId);
+    public Map<Long, Long> getConfirmedRequestsCountInternal(List<Long> eventIds) {
+        log.debug("Инициирован подсчет подтвержденных запросов для событий с id {}", eventIds);
+        if (eventIds == null || eventIds.isEmpty()) {
+            return Map.of();
+        }
+        return requestRepository.countRequestsByEventIdsAndStatus(eventIds, RequestStatus.CONFIRMED).stream()
+                .collect(Collectors.toMap(
+                        row -> (Long) row[0],
+                        row -> (Long) row[1]
+                ));
+    }
+
+    @Override
+    public List<RequestDto> getEventRequests(long userId, long eventId) {
+        log.debug("Инициировано получение запросов пользователем с id {} к событию с id {}", userId, eventId);
+        RequestEventDto event = requestEventClient.getEventById(eventId);
+        checkEventInitiator(event, userId);
+
         List<Request> requests = requestRepository.findByEventId(eventId);
         log.debug("Получен список запросов {}", requests);
         return requests.stream()
@@ -41,12 +62,67 @@ public class RequestServiceImpl implements RequestService {
 
     @Override
     @Transactional
-    public List<RequestDto> changeRequestStatusesInternal(List<Long> requestIds, RequestStatus status) {
-        log.debug("Инициировано изменение статусов на {} к списку запросов {}", status, requestIds);
+    public ChangedRequestStatusesDto updateRequestStatuses(long userId, long eventId, UpdateRequestStatusDto update) {
+        log.debug("Инициировано обновление статусов запросов пользователем с id {} к событию с id {}, изменения - {}",
+                userId, eventId, update);
+        RequestEventDto event = requestEventClient.getEventById(eventId);
+        checkEventInitiator(event, userId);
+
+        if ((event.getParticipantLimit() == 0 || !event.isRequestModeration())
+                && update.getStatus().equals(RequestStatus.CONFIRMED)) {
+            List<RequestDto> confirmedRequests = changeStatuses(update.getRequestIds(), RequestStatus.CONFIRMED);
+            return ChangedRequestStatusesDto.builder()
+                    .confirmedRequests(confirmedRequests)
+                    .rejectedRequests(List.of())
+                    .build();
+        }
+
+        long confirmedCount = requestRepository.countByEventIdAndStatus(eventId, RequestStatus.CONFIRMED);
+        long requestsAvailableToConfirm = event.getParticipantLimit() - confirmedCount;
+        if (requestsAvailableToConfirm <= 0) {
+            throw new UnavailableUpdateRequestException(eventId);
+        }
+
+        if (update.getStatus().equals(RequestStatus.CONFIRMED)) {
+            List<Long> requestsToConfirm = update.getRequestIds().stream()
+                    .limit(requestsAvailableToConfirm)
+                    .toList();
+
+            List<Long> requestsToReject = update.getRequestIds().stream()
+                    .skip(requestsAvailableToConfirm)
+                    .toList();
+
+            List<RequestDto> confirmedRequests = changeStatuses(requestsToConfirm, RequestStatus.CONFIRMED);
+            List<RequestDto> rejectedRequests = changeStatuses(requestsToReject, RequestStatus.REJECTED);
+
+            return ChangedRequestStatusesDto.builder()
+                    .confirmedRequests(confirmedRequests)
+                    .rejectedRequests(rejectedRequests)
+                    .build();
+        }
+
+        List<RequestDto> rejectedRequests = changeStatuses(update.getRequestIds(), RequestStatus.REJECTED);
+        return ChangedRequestStatusesDto.builder()
+                .confirmedRequests(List.of())
+                .rejectedRequests(rejectedRequests)
+                .build();
+    }
+
+    private void checkEventInitiator(RequestEventDto event, long userId) {
+        if (!event.getInitiatorId().equals(userId)) {
+            throw new EventNotFoundException(event.getId());
+        }
+    }
+
+    private List<RequestDto> changeStatuses(List<Long> requestIds, RequestStatus status) {
+        if (requestIds == null || requestIds.isEmpty()) {
+            return List.of();
+        }
         List<Request> requests = requestRepository.findByIdIn(requestIds);
         checkNonPendingRequests(requests);
         requests.forEach(request -> request.setStatus(status));
-        log.debug("Изменен статус у запросов {}", requests);
+        requestRepository.saveAll(requests);
+        log.debug("Изменен статус на {} у запросов {}", status, requests);
         return requests.stream()
                 .map(RequestMapper::toRequestDto)
                 .toList();
@@ -70,9 +146,6 @@ public class RequestServiceImpl implements RequestService {
         RequestEventDto event = requestEventClient.getEventById(eventId);
         checkEvent(event, userId);
         Request request = buildRequest(event, userId);
-        if (request.getStatus().equals(RequestStatus.CONFIRMED)) {
-            requestEventClient.incrementConfirmedRequests(request.getEventId());
-        }
         Request saved = requestRepository.save(request);
         log.debug("Создан запрос {}", saved);
         return RequestMapper.toRequestDto(saved);
@@ -91,8 +164,11 @@ public class RequestServiceImpl implements RequestService {
         if (!event.getStatus().equals(EventStatus.PUBLISHED)) {
             throw new UnavailableUpdateRequestException(event.getId());
         }
-        if (event.getParticipantLimit() - event.getConfirmedRequests() == 0 && event.getParticipantLimit() != 0) {
-            throw new UnavailableUpdateRequestException(event.getId());
+        if (event.getParticipantLimit() != 0) {
+            long confirmedCount = requestRepository.countByEventIdAndStatus(event.getId(), RequestStatus.CONFIRMED);
+            if (event.getParticipantLimit() - confirmedCount <= 0) {
+                throw new UnavailableUpdateRequestException(event.getId());
+            }
         }
     }
 
@@ -121,7 +197,6 @@ public class RequestServiceImpl implements RequestService {
         Request request = findRequest(requestId);
         checkConfirmedStatus(request);
         request.setStatus(RequestStatus.CANCELED);
-        requestEventClient.decrementConfirmedRequests(request.getEventId());
         Request updated = requestRepository.save(request);
         log.debug("Обновлен запрос {}", updated);
         return RequestMapper.toRequestDto(updated);

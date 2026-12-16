@@ -26,10 +26,6 @@ public class Event {
     @Column(name = "category_id", nullable = false)
     private Long categoryId;
 
-    @Column(name = "conf_req")
-    @Builder.Default
-    private int confirmedRequests = 0;
-
     @Column(name = "created", nullable = false)
     private LocalDateTime createdOn;
 

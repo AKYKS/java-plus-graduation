@@ -5,8 +5,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import ru.practicum.explorewithme.StatsClient;
 import ru.practicum.explorewithme.common.dto.EventStatus;
@@ -16,6 +14,7 @@ import ru.practicum.explorewithme.event.dto.EventShortDto;
 import ru.practicum.explorewithme.event.entity.Event;
 import ru.practicum.explorewithme.event.entity.LocationEmbeddable;
 import ru.practicum.explorewithme.event.feign.EventCategoryClient;
+import ru.practicum.explorewithme.event.feign.EventRequestClient;
 import ru.practicum.explorewithme.event.feign.EventUserClient;
 import ru.practicum.explorewithme.event.feign.dto.EventCategoryDto;
 import ru.practicum.explorewithme.event.repository.EventRepository;
@@ -24,6 +23,7 @@ import ru.practicum.explorewithme.stats.ViewStatsResponse;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -52,13 +52,16 @@ class PublicEventServiceTests {
     @Mock
     private StatsClient statsClient;
 
+    @Mock
+    private EventRequestClient eventRequestClient;
+
     @Test
     void getPublishedEvents_returnsEventsWithViewsFromStatsMap() {
-        Event first = createEvent(1L, "First event", EventStatus.PUBLISHED, 0);
-        Event second = createEvent(2L, "Second event", EventStatus.PUBLISHED, 0);
+        Event first = createEvent(1L, "First event", EventStatus.PUBLISHED);
+        Event second = createEvent(2L, "Second event", EventStatus.PUBLISHED);
         List<Event> events = List.of(first, second);
 
-        when(eventRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(new PageImpl<>(events));
+        when(eventRepository.findAll(any(Specification.class))).thenReturn(events);
         when(statsClient.getStatistics(any(LocalDateTime.class), any(LocalDateTime.class), anyList(), eq(true)))
                 .thenReturn(List.of(
                         new ViewStatsResponse("ewm-main-service", "/events/1", 11L),
@@ -90,7 +93,7 @@ class PublicEventServiceTests {
 
     @Test
     void getPublishedEvents_doesNotRequestStatsWhenEventsNotFound() {
-        when(eventRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
+        when(eventRepository.findAll(any(Specification.class))).thenReturn(List.of());
 
         List<EventShortDto> result = eventService.getPublishedEvents(
                 null,
@@ -113,7 +116,8 @@ class PublicEventServiceTests {
 
     @Test
     void getPublishedEvent_returnsEventWithViewsFromStatsMap() {
-        Event event = createEvent(3L, "Published event", EventStatus.PUBLISHED, 0);
+        when(eventRequestClient.getConfirmedRequestsCount(anyList())).thenReturn(Map.of());
+        Event event = createEvent(3L, "Published event", EventStatus.PUBLISHED);
         when(eventRepository.findByIdAndStatus(3L, EventStatus.PUBLISHED)).thenReturn(Optional.of(event));
         when(eventCategoryClient.getCategoryById(anyLong())).thenReturn(
                 EventCategoryDto.builder()
@@ -132,12 +136,11 @@ class PublicEventServiceTests {
         verify(statsClient).addStatistics(any(EndpointHitRequest.class));
     }
 
-    private Event createEvent(long id, String title, EventStatus status, int confirmedRequests) {
+    private Event createEvent(long id, String title, EventStatus status) {
         return Event.builder()
                 .id(id)
                 .annotation("Annotation with enough length")
                 .categoryId(CATEGORY_ID)
-                .confirmedRequests(confirmedRequests)
                 .createdOn(LocalDateTime.now().minusDays(1))
                 .description("Description with enough length")
                 .eventDate(LocalDateTime.now().plusDays(id))

@@ -53,17 +53,4 @@ public class UsersEventSearchSpecifications {
                 ? builder.conjunction()
                 : builder.lessThanOrEqualTo(root.get("eventDate"), rangeEnd);
     }
-
-    public static Specification<Event> onlyAvailable(boolean onlyAvailable) {
-        return (root, query, builder) -> {
-            if (!onlyAvailable) {
-                return builder.conjunction();
-            }
-
-            return builder.or(
-                    builder.equal(root.get("participantLimit"), 0),
-                    builder.lessThan(root.get("confirmedRequests"), root.get("participantLimit"))
-            );
-        };
-    }
 }

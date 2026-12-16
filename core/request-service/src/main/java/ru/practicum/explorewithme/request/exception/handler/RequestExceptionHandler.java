@@ -6,10 +6,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import ru.practicum.explorewithme.common.exception.handler.ApiError;
 import ru.practicum.explorewithme.common.exception.handler.ErrorResponseBuilder;
-import ru.practicum.explorewithme.request.exception.ConfirmedRequestException;
-import ru.practicum.explorewithme.request.exception.DuplicatedIdsException;
-import ru.practicum.explorewithme.request.exception.RequestNotFoundException;
-import ru.practicum.explorewithme.request.exception.UnavailableUpdateRequestException;
+import ru.practicum.explorewithme.request.exception.*;
 
 @RestControllerAdvice
 @SuppressWarnings("unused")
@@ -34,5 +31,15 @@ public class RequestExceptionHandler {
     @ExceptionHandler
     public ResponseEntity<ApiError> confirmedRequest(ConfirmedRequestException e) {
         return responseBuilder.createErrorResponse("request is confirmed", e.getMessage(), HttpStatus.CONFLICT);
+    }
+
+    @ExceptionHandler
+    public ResponseEntity<ApiError> eventNotFound(EventNotFoundException e) {
+        return responseBuilder.createErrorResponse("event was not found", e.getMessage(), HttpStatus.NOT_FOUND);
+    }
+
+    @ExceptionHandler
+    public ResponseEntity<ApiError> feignNotFound(feign.FeignException.NotFound e) {
+        return responseBuilder.createErrorResponse("object was not found", e.getMessage(), HttpStatus.NOT_FOUND);
     }
 }

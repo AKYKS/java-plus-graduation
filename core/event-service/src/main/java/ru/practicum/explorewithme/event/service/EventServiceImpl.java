@@ -5,7 +5,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -25,7 +24,6 @@ import ru.practicum.explorewithme.event.feign.EventCategoryClient;
 import ru.practicum.explorewithme.event.feign.EventRequestClient;
 import ru.practicum.explorewithme.event.feign.EventUserClient;
 import ru.practicum.explorewithme.event.feign.dto.EventCategoryDto;
-import ru.practicum.explorewithme.event.feign.dto.EventRequestDto;
 import ru.practicum.explorewithme.event.feign.dto.EventUserDto;
 import ru.practicum.explorewithme.event.mapper.EventMapper;
 import ru.practicum.explorewithme.event.mapper.LocationMapper;
@@ -72,21 +70,22 @@ public class EventServiceImpl implements EventService {
     private List<EventDto> getEventsWithStats(List<Event> events, StatsClient statsClient) {
         Map<String, Long> viewsByUri = getStats(statsClient, events);
 
-        Map<Long, EventCategoryDto> categoriesById = events.stream()
+        List<Long> eventIds = events.stream()
+                .map(Event::getId)
+                .toList();
+        Map<Long, Long> confirmedByEventId = eventRequestClient.getConfirmedRequestsCount(eventIds);
+
+        Map<Long, EventCategoryDto> categoriesById = new HashMap<>();
+        events.stream()
                 .map(Event::getCategoryId)
                 .distinct()
-                .collect(Collectors.toMap(
-                        Function.identity(),
-                        eventCategoryClient::getCategoryById
-                ));
+                .forEach(id -> categoriesById.put(id, eventCategoryClient.getCategoryById(id)));
 
-        Map<Long, EventUserDto> initiatorsById = events.stream()
+        Map<Long, EventUserDto> initiatorsById = new HashMap<>();
+        events.stream()
                 .map(Event::getInitiatorId)
                 .distinct()
-                .collect(Collectors.toMap(
-                        Function.identity(),
-                        eventUserClient::getUserById
-                ));
+                .forEach(id -> initiatorsById.put(id, eventUserClient.getUserById(id)));
 
         return events.stream()
                 .map(event -> {
@@ -96,6 +95,10 @@ public class EventServiceImpl implements EventService {
                     EventDto eventDto = EventMapper.toEventDto(event);
                     setNestedClassesValues(eventDto, category, initiator, location);
                     eventDto.setViews(getViews(eventDto, viewsByUri));
+
+                    eventDto.setConfirmedRequests(
+                            confirmedByEventId.getOrDefault(event.getId(), 0L).intValue()
+                    );
                     return eventDto;
                 })
                 .toList();
@@ -223,42 +226,6 @@ public class EventServiceImpl implements EventService {
     }
 
     @Override
-    public List<EventRequestDto> getRequests(long userId, long eventId) {
-        log.debug("Инициировано получение запроса пользователем с id {} к событию с id {}", userId, eventId);
-        checkEventExistence(userId, eventId);
-        Event event = findEvent(eventId);
-        return eventRequestClient.getRequests(event.getId());
-    }
-
-    private void checkEventExistence(long userId, long eventId) {
-        if (!eventRepository.existsByIdAndInitiatorId(eventId, userId)) {
-            throw new EventNotFoundException(eventId);
-        }
-    }
-
-    @Override
-    @Transactional
-    public ChangedRequestStatusesDto updateRequestStatuses(long userId, long eventId, UpdateRequestStatusDto update) {
-        log.debug("Инициировано обновление статусов запросов пользователем с id {} к событию с id {}, изменения - {}", userId, eventId, update);
-        Event event = findEvent(eventId, userId);
-        //Обработка ситуации, когда не установлено ограничение по количеству участников
-        //или запрос не требует модерации
-        if ((event.getParticipantLimit() == 0 || !event.isRequestModeration()) && update.getStatus().equals(RequestStatus.CONFIRMED)) {
-            return confirmRequestsIfNoDemandsMade(event, update);
-        }
-        int requestsAvailableToConfirm = event.getParticipantLimit() - event.getConfirmedRequests();
-        if (requestsAvailableToConfirm == 0) {
-            throw new UnavailableUpdateEventException(event.getId());
-        }
-        //Обработка случая подтверждения запросов
-        if (update.getStatus().equals(RequestStatus.CONFIRMED)) {
-            return processRequestsWithActionStatusConfirmed(event, update, requestsAvailableToConfirm);
-        }
-        //Обработка случая отклонения запросов
-        return processRequestsWithActionStatusRejected(update);
-    }
-
-    @Override
     public List<EventShortDto> getPublishedEvents(String text,
                                                   List<Long> categories,
                                                   Boolean paid,
@@ -285,37 +252,33 @@ public class EventServiceImpl implements EventService {
                 .and(UsersEventSearchSpecifications.categoryIn(categories))
                 .and(UsersEventSearchSpecifications.paidEquals(paid))
                 .and(UsersEventSearchSpecifications.eventDateFrom(start))
-                .and(UsersEventSearchSpecifications.eventDateTo(rangeEnd))
-                .and(UsersEventSearchSpecifications.onlyAvailable(onlyAvailable));
+                .and(UsersEventSearchSpecifications.eventDateTo(rangeEnd));
 
-        if (sort == PublicEventSort.VIEWS) {
-            List<Event> events = eventRepository.findAll(specification);
-
-            if (events.isEmpty()) {
-                return List.of();
-            }
-
-            List<EventShortDto> dtos = getEventsWithStats(events, statsClient).stream()
-                    .map(EventMapper::toEventShortDto)
-                    .sorted(Comparator.comparingLong(EventShortDto::getViews).reversed())
-                    .toList();
-            log.debug("Получен список опубликованных событий {}", dtos);
-            return getPage(dtos, from, size);
-        }
-
-        Pageable pageable = new OffsetPageRequest(from, size, Sort.by("eventDate").ascending());
-        Page<Event> eventPage = eventRepository.findAll(specification, pageable);
-        List<Event> events = eventPage.getContent();
-
+        List<Event> events = eventRepository.findAll(specification);
         if (events.isEmpty()) {
             return List.of();
         }
 
-        List<EventShortDto> dtos = getEventsWithStats(events, statsClient).stream()
+        List<EventDto> dtos = getEventsWithStats(events, statsClient);
+
+        if (onlyAvailable) {
+            dtos = dtos.stream()
+                    .filter(dto -> dto.getParticipantLimit() == 0
+                            || dto.getConfirmedRequests() < dto.getParticipantLimit())
+                    .toList();
+        }
+
+        Comparator<EventDto> comparator = (sort == PublicEventSort.VIEWS)
+                ? Comparator.comparingLong(EventDto::getViews).reversed()
+                : Comparator.comparing(EventDto::getEventDate);
+
+        List<EventShortDto> sortedShorts = dtos.stream()
+                .sorted(comparator)
                 .map(EventMapper::toEventShortDto)
                 .toList();
-        log.debug("Получен список опубликованных событий {}", dtos);
-        return dtos;
+
+        log.debug("Получен список опубликованных событий {}", sortedShorts);
+        return getPage(sortedShorts, from, size);
     }
 
     @Override
@@ -467,60 +430,6 @@ public class EventServiceImpl implements EventService {
         }
     }
 
-    private ChangedRequestStatusesDto changeRequestStatuses(Event event, List<Long> requestsToConfirm, List<Long> requestsToReject) {
-        List<EventRequestDto> confirmedRequests;
-        if (!requestsToConfirm.isEmpty()) {
-            confirmedRequests = eventRequestClient.changeRequestStatuses(requestsToConfirm, RequestStatus.CONFIRMED);
-        } else {
-            confirmedRequests = List.of();
-        }
-
-        List<EventRequestDto> rejectedRequests;
-        if (!requestsToReject.isEmpty()) {
-            rejectedRequests = eventRequestClient.changeRequestStatuses(requestsToReject, RequestStatus.REJECTED);
-        } else {
-            rejectedRequests = List.of();
-        }
-
-        //Обновляем количество свободных мест
-        event.setConfirmedRequests(event.getConfirmedRequests() + confirmedRequests.size());
-        eventRepository.save(event);
-        log.debug("Обновлены статусы запросов: подтвержденные - {}, отклоненные - {}", confirmedRequests, rejectedRequests);
-        return ChangedRequestStatusesDto.builder()
-                .confirmedRequests(confirmedRequests)
-                .rejectedRequests(rejectedRequests)
-                .build();
-    }
-
-    private ChangedRequestStatusesDto confirmRequestsIfNoDemandsMade(Event event, UpdateRequestStatusDto update) {
-        List<Long> requestIds = update.getRequestIds();
-        return changeRequestStatuses(event, requestIds, List.of());
-    }
-
-    private ChangedRequestStatusesDto processRequestsWithActionStatusConfirmed(Event event,
-                                                                               UpdateRequestStatusDto update,
-                                                                               int requestsAvailableToConfirm) {
-        //Разделяем запросы на те, которые можем одобрить и отклонить, исходя из количества доступных мест
-        List<Long> requestsToConfirm = update.getRequestIds().stream()
-                .limit(requestsAvailableToConfirm)
-                .toList();
-
-        List<Long> requestsToReject = update.getRequestIds().stream()
-                .skip(requestsAvailableToConfirm)
-                .toList();
-
-        return changeRequestStatuses(event, requestsToConfirm, requestsToReject);
-    }
-
-    private ChangedRequestStatusesDto processRequestsWithActionStatusRejected(UpdateRequestStatusDto update) {
-        List<EventRequestDto> rejectedRequests = eventRequestClient.changeRequestStatuses(update.getRequestIds(), RequestStatus.REJECTED);
-
-        return ChangedRequestStatusesDto.builder()
-                .confirmedRequests(List.of())
-                .rejectedRequests(rejectedRequests)
-                .build();
-    }
-
     @Override
     public InternalEventDto getEventInternal(long eventId) {
         log.debug("Инициировано получение события с id {}", eventId);
@@ -556,25 +465,5 @@ public class EventServiceImpl implements EventService {
         if (!missingIds.isEmpty()) {
             throw new EventNotFoundException(missingIds.getFirst());
         }
-    }
-
-    @Override
-    @Transactional
-    public void incrementConfirmedRequestsInternal(long eventId) {
-        log.debug("Инициировано увеличение на 1 числа подтвержденных запросов к событию с id {}", eventId);
-        Event event = findEvent(eventId);
-        int confirmedRequests = event.getConfirmedRequests() + 1;
-        event.setConfirmedRequests(confirmedRequests);
-        eventRepository.save(event);
-    }
-
-    @Override
-    @Transactional
-    public void decrementConfirmedRequestsInternal(long eventId) {
-        log.debug("Инициировано уменьшение на 1 числа подтвержденных запросов к событию с id {}", eventId);
-        Event event = findEvent(eventId);
-        int confirmedRequests = event.getConfirmedRequests() - 1;
-        event.setConfirmedRequests(confirmedRequests);
-        eventRepository.save(event);
     }
 }

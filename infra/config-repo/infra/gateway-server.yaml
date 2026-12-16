@@ -95,6 +95,17 @@ spring:
           predicates:
             - Path=/users/{userId}/requests/**
 
+        - id: event-requests-read
+          uri: lb://request-service
+          predicates:
+            - Path=/users/{userId}/events/{eventId}/requests/**
+            - Method=GET
+
+        - id: event-requests
+          uri: lb://request-service
+          predicates:
+            - Path=/users/{userId}/events/{eventId}/requests/**
+
         - id: event-service-read
           uri: lb://event-service
           predicates:

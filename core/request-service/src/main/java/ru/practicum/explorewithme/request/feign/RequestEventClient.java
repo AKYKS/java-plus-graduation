@@ -12,10 +12,4 @@ import static ru.practicum.explorewithme.common.controller.ControllerConstants.*
 public interface RequestEventClient {
     @GetMapping(ACCESS_INTERNAL + URL_EVENTS + "/{" + ID_EVENT + "}")
     RequestEventDto getEventById(@PathVariable(name = ID_EVENT) long eventId);
-
-    @PutMapping(ACCESS_INTERNAL + URL_EVENTS + "/{" + ID_EVENT + "}" + URL_REQUESTS + URL_INCREMENT)
-    void incrementConfirmedRequests(@PathVariable(name = ID_EVENT) long eventId);
-
-    @PutMapping(ACCESS_INTERNAL + URL_EVENTS + "/{" + ID_EVENT + "}" + URL_REQUESTS + URL_DECREMENT)
-    void decrementConfirmedRequests(@PathVariable(name = ID_EVENT) long eventId);
 }

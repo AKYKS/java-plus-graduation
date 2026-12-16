@@ -12,6 +12,7 @@ import ru.practicum.explorewithme.request.dto.RequestDto;
 import ru.practicum.explorewithme.request.service.RequestService;
 
 import java.util.List;
+import java.util.Map;
 
 import static ru.practicum.explorewithme.common.controller.ControllerConstants.*;
 
@@ -24,18 +25,10 @@ import static ru.practicum.explorewithme.common.controller.ControllerConstants.*
 public class InternalRequestController {
     private final RequestService service;
 
-    @GetMapping("/{" + ID_EVENT + "}")
-    public ResponseEntity<List<RequestDto>> getRequests(@PathVariable(name = ID_EVENT) long eventId) {
+    @GetMapping("/confirmed/count")
+    public ResponseEntity<Map<Long, Long>> getConfirmedRequestsCount(
+            @RequestParam(name = PARAM_IDS) List<Long> eventIds) {
         return ResponseEntity.status(HttpStatus.OK)
-                .body(service.getRequestsInternal(eventId));
-    }
-
-    @PutMapping
-    public ResponseEntity<List<RequestDto>> changeRequestStatuses(
-            @RequestParam(name = PARAM_IDS) List<Long> ids,
-            @RequestParam(name = PARAM_STATUS) RequestStatus status
-    ) {
-        return ResponseEntity.status(HttpStatus.OK)
-                .body(service.changeRequestStatusesInternal(ids, status));
+                .body(service.getConfirmedRequestsCountInternal(eventIds));
     }
 }

@@ -2,7 +2,6 @@ package ru.practicum.explorewithme.event.service;
 
 import ru.practicum.explorewithme.common.dto.PublicEventSort;
 import ru.practicum.explorewithme.event.dto.*;
-import ru.practicum.explorewithme.event.feign.dto.EventRequestDto;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -15,10 +14,6 @@ public interface EventService {
     EventDto getEvent(long userId, long eventId);
 
     EventDto updateEvent(long userId, long eventId, UserUpdateEventDto userUpdateEventDto);
-
-    ChangedRequestStatusesDto updateRequestStatuses(long userId, long eventId, UpdateRequestStatusDto update);
-
-    List<EventRequestDto> getRequests(long userId, long eventId);
 
     List<EventShortDto> getPublishedEvents(String text,
                                            List<Long> categories,
@@ -49,8 +44,4 @@ public interface EventService {
     Boolean existsByCategoryIdInternal(long catId);
 
     List<InternalEventDto> getEventsByIdsInternal(List<Long> ids);
-
-    void incrementConfirmedRequestsInternal(long eventId);
-
-    void decrementConfirmedRequestsInternal(long eventId);
 }

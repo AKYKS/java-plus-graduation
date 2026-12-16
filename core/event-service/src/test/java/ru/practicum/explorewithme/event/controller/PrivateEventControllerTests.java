@@ -9,12 +9,12 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import ru.practicum.explorewithme.common.dto.EventStatus;
-import ru.practicum.explorewithme.event.dto.Location;
-import ru.practicum.explorewithme.common.dto.RequestStatus;
 import ru.practicum.explorewithme.common.dto.UserEventUpdateAction;
-import ru.practicum.explorewithme.event.dto.*;
+import ru.practicum.explorewithme.event.dto.EventDto;
+import ru.practicum.explorewithme.event.dto.Location;
+import ru.practicum.explorewithme.event.dto.NewEventDto;
+import ru.practicum.explorewithme.event.dto.UserUpdateEventDto;
 import ru.practicum.explorewithme.event.feign.dto.EventCategoryDto;
-import ru.practicum.explorewithme.event.feign.dto.EventRequestDto;
 import ru.practicum.explorewithme.event.feign.dto.EventUserDto;
 import ru.practicum.explorewithme.event.service.EventService;
 
@@ -44,9 +44,6 @@ public class PrivateEventControllerTests {
     private NewEventDto postRequest;
     private UserUpdateEventDto updateRequest;
     private EventDto response;
-    private UpdateRequestStatusDto update;
-    private EventRequestDto responseRequest;
-    private ChangedRequestStatusesDto responseStatuses;
 
     @BeforeEach
     void setUp() {
@@ -103,18 +100,6 @@ public class PrivateEventControllerTests {
                 .status(EventStatus.PENDING)
                 .title("TitleTitleTitleTitleTitle")
                 .build();
-
-        update = UpdateRequestStatusDto.builder()
-                .requestIds(List.of(1L))
-                .status(RequestStatus.CONFIRMED)
-                .build();
-
-        responseRequest = EventRequestDto.builder()
-                .build();
-
-        responseStatuses = ChangedRequestStatusesDto.builder()
-                .confirmedRequests(null)
-                .build();
     }
 
     @Test
@@ -168,33 +153,6 @@ public class PrivateEventControllerTests {
         mvc.perform(patch(URL_BASE_EVENTS_ID, userId, eventId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(postRequest)))
-                .andExpect(status().isOk());
-    }
-
-    @Test
-    public void getRequest() throws Exception {
-        long userId = 1L;
-        long eventId = 1L;
-
-        when(eventService.getRequests(userId, eventId))
-                .thenReturn(List.of(responseRequest));
-
-        mvc.perform(get(URL_BASE_EVENTS_ID + URL_REQUESTS, userId, eventId)
-                        .contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isOk());
-    }
-
-    @Test
-    public void updateRequest() throws Exception {
-        long userId = 1L;
-        long eventId = 1L;
-
-        when(eventService.updateRequestStatuses(userId, eventId, update))
-                .thenReturn(responseStatuses);
-
-        mvc.perform(patch(URL_BASE_EVENTS_ID + URL_REQUESTS, userId, eventId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(update)))
                 .andExpect(status().isOk());
     }
 }

@@ -6,7 +6,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import ru.practicum.explorewithme.event.dto.*;
-import ru.practicum.explorewithme.event.feign.dto.EventRequestDto;
 import ru.practicum.explorewithme.event.service.EventService;
 
 import java.util.List;
@@ -56,24 +55,5 @@ public class PrivateEventController {
     ) {
         return ResponseEntity.status(HttpStatus.OK)
                 .body(eventService.updateEvent(userId, eventId, userUpdateEventDto));
-    }
-
-    @GetMapping("/{" + ID_EVENT + "}" + URL_REQUESTS)
-    public ResponseEntity<List<EventRequestDto>> getRequests(
-            @PathVariable(name = ID_USER) long userId,
-            @PathVariable(name = ID_EVENT) long eventId
-    ) {
-        return ResponseEntity.status(HttpStatus.OK)
-                .body(eventService.getRequests(userId, eventId));
-    }
-
-    @PatchMapping("/{" + ID_EVENT + "}" + URL_REQUESTS)
-    public ResponseEntity<ChangedRequestStatusesDto> updateRequestStatuses(
-            @PathVariable(name = ID_USER) long userId,
-            @PathVariable(name = ID_EVENT) long eventId,
-            @Valid @RequestBody UpdateRequestStatusDto update
-    ) {
-        return ResponseEntity.status(HttpStatus.OK)
-                .body(eventService.updateRequestStatuses(userId, eventId, update));
     }
 }

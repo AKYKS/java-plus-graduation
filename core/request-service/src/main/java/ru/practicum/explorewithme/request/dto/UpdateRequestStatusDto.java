@@ -1,4 +1,4 @@
-package ru.practicum.explorewithme.event.dto;
+package ru.practicum.explorewithme.request.dto;
 
 import jakarta.validation.constraints.NotNull;
 import lombok.Builder;

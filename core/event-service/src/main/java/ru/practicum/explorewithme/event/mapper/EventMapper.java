@@ -25,7 +25,6 @@ public class EventMapper {
         return EventDto.builder()
                 .id(event.getId())
                 .annotation(event.getAnnotation())
-                .confirmedRequests(event.getConfirmedRequests())
                 .createdOn(event.getCreatedOn())
                 .description(event.getDescription())
                 .eventDate(event.getEventDate())
@@ -56,7 +55,6 @@ public class EventMapper {
     public static InternalEventDto toInternalEventDto(Event event) {
         return InternalEventDto.builder()
                 .id(event.getId())
-                .confirmedRequests(event.getConfirmedRequests())
                 .initiatorId(event.getInitiatorId())
                 .participantLimit(event.getParticipantLimit())
                 .requestModeration(event.isRequestModeration())

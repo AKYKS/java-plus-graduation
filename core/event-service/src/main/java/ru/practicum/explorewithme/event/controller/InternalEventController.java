@@ -35,18 +35,4 @@ public class InternalEventController {
         return ResponseEntity.status(HttpStatus.OK)
                 .body(eventService.getEventsByIdsInternal(ids));
     }
-
-    @PutMapping("/{" + ID_EVENT + "}" + URL_REQUESTS + URL_INCREMENT)
-    public ResponseEntity<Void> incrementConfirmedRequests(@PathVariable(name = ID_EVENT) long eventId) {
-        eventService.incrementConfirmedRequestsInternal(eventId);
-        return ResponseEntity.status(HttpStatus.OK)
-                .body(null);
-    }
-
-    @PutMapping("/{" + ID_EVENT + "}" + URL_REQUESTS + URL_DECREMENT)
-    public ResponseEntity<Void> decrementConfirmedRequests(@PathVariable(name = ID_EVENT) long eventId) {
-        eventService.decrementConfirmedRequestsInternal(eventId);
-        return ResponseEntity.status(HttpStatus.OK)
-                .body(null);
-    }
 }
