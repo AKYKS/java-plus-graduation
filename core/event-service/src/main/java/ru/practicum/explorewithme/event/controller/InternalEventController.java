@@ -1,0 +1,26 @@
+package ru.practicum.explorewithme.event.controller;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import ru.practicum.explorewithme.event.dto.InternalEventDto;
+import ru.practicum.explorewithme.event.service.EventService;
+
+import java.util.List;
+
+import static ru.practicum.explorewithme.common.controller.ControllerConstants.*;
+
+@RestController
+@RequestMapping(path = ACCESS_INTERNAL + URL_EVENTS)
+@RequiredArgsConstructor
+@SuppressWarnings("unused")
+public class InternalEventController {
+    private final EventService eventService;
+
+    @GetMapping("/{" + ID_EVENT + "}")
+    public ResponseEntity<InternalEventDto> getEventById(@PathVariable(name = ID_EVENT) long eventId) {
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(eventService.getEventInternal(eventId));
+    }
+}
