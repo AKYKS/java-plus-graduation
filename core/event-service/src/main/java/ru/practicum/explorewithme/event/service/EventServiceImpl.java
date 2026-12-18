@@ -5,7 +5,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -58,9 +57,7 @@ public class EventServiceImpl implements EventService {
         Pageable pageable = new OffsetPageRequest(from, size);
         List<Event> result = eventRepository.findByInitiatorId(userId, pageable);
         log.debug("Получен список событий {}", result);
-        return result.stream()
-                .map(EventMapper::toEventDto)
-                .toList();
+        return enrichEvents(result);
     }
 
     @Override
@@ -111,7 +108,7 @@ public class EventServiceImpl implements EventService {
         log.debug("Инициировано получение события {} пользователем с id {}", eventId, userId);
         Event result = findEvent(eventId, userId);
         log.debug("Получено событие {}", result);
-        return EventMapper.toEventDto(result);
+        return enrichEvents(List.of(result)).getFirst();
     }
 
     private Event findEvent(long eventId, long userId) {
@@ -129,7 +126,7 @@ public class EventServiceImpl implements EventService {
         updateEventFields(event, update, status);
         Event updatedEvent = eventRepository.save(event);
         log.debug("Обновлено событие {}", updatedEvent);
-        return EventMapper.toEventDto(updatedEvent);
+        return enrichEvents(List.of(updatedEvent)).getFirst();
     }
 
     private void checkEventNotCanceled(Event event) {
@@ -178,24 +175,26 @@ public class EventServiceImpl implements EventService {
                 .and(UsersEventSearchSpecifications.eventDateFrom(start))
                 .and(UsersEventSearchSpecifications.eventDateTo(rangeEnd));
 
-        if (sort == PublicEventSort.VIEWS) {
-            List<Event> events = eventRepository.findAll(specification);
-            log.debug("Получен список опубликованных событий {}", events);
-            List<EventShortDto> dtos = events.stream()
-                    .map(EventMapper::toEventDto)
-                    .map(EventMapper::toEventShortDto)
-                    .toList();
-            return getPage(dtos, from, size);
+        List<Event> events = eventRepository.findAll(specification);
+        if (events.isEmpty()) {
+            return List.of();
         }
 
-        Pageable pageable = new OffsetPageRequest(from, size, Sort.by("eventDate").ascending());
-        Page<Event> eventPage = eventRepository.findAll(specification, pageable);
-        List<Event> events = eventPage.getContent();
-        log.debug("Получен список опубликованных событий {}", events);
-        return events.stream()
-                .map(EventMapper::toEventDto)
+        List<EventDto> dtos = enrichEvents(events);
+
+        if (onlyAvailable) {
+            dtos = dtos.stream()
+                    .filter(dto -> dto.getParticipantLimit() == 0
+                            || dto.getConfirmedRequests() < dto.getParticipantLimit())
+                    .toList();
+        }
+
+        List<EventShortDto> shortDtos = dtos.stream()
+                .sorted(Comparator.comparing(EventDto::getEventDate))
                 .map(EventMapper::toEventShortDto)
                 .toList();
+
+        return getPage(shortDtos, from, size);
     }
 
     @Override
@@ -203,7 +202,7 @@ public class EventServiceImpl implements EventService {
         log.debug("Инициировано получение опубликованного события с id {}", eventId);
         Event result = findEvent(eventId, EventStatus.PUBLISHED);
         recommendationsClient.collect(userId, eventId, ActionTypeProto.ACTION_VIEW);
-        return EventMapper.toEventDto(result);
+        return enrichEvents(List.of(result)).getFirst();
     }
 
     private Event findEvent(long eventId, EventStatus status) {
@@ -225,9 +224,7 @@ public class EventServiceImpl implements EventService {
         Page<Event> eventPage = eventRepository.findAll(spec, pageable);
         List<Event> events = eventPage.getContent();
         log.debug("Получен список событий {}", events);
-        return events.stream()
-                .map(EventMapper::toEventDto)
-                .toList();
+        return enrichEvents(events);
     }
 
     @Override
@@ -252,7 +249,7 @@ public class EventServiceImpl implements EventService {
         updateEventFields(event, update, status);
         Event updatedEvent = eventRepository.save(event);
         log.debug("Обновлено событие {}", updatedEvent);
-        return EventMapper.toEventDto(updatedEvent);
+        return enrichEvents(List.of(updatedEvent)).getFirst();
     }
 
     private EventStatus changeEventStatus(Event event, AdminUpdateEventDto update) {
@@ -363,32 +360,8 @@ public class EventServiceImpl implements EventService {
         }
         List<Event> result = eventRepository.findByIdIn(ids);
         checkEventsPresent(ids, result);
-
-        Map<Long, Long> confirmedByEventId = eventRequestClient.getConfirmedRequestsCount(ids);
-
-        Map<Long, CategoryDto> categoriesById = new HashMap<>();
-        result.stream()
-                .map(Event::getCategoryId)
-                .distinct()
-                .forEach(id -> categoryRepository.findById(id)
-                        .map(CategoryMapper::toCategoryDto)
-                        .ifPresent(cat -> categoriesById.put(id, cat)));
-
-        Map<Long, EventUserDto> initiatorsById = new HashMap<>();
-        result.stream()
-                .map(Event::getInitiatorId)
-                .distinct()
-                .forEach(id -> initiatorsById.put(id, eventUserClient.getUserById(id)));
-
-        return result.stream()
-                .map(event -> {
-                    EventDto dto = EventMapper.toEventDto(event);
-                    dto.setCategory(categoriesById.get(event.getCategoryId()));
-                    dto.setInitiator(initiatorsById.get(event.getInitiatorId()));
-                    dto.setLocation(LocationMapper.toLocation(event.getLocation()));
-                    dto.setConfirmedRequests(confirmedByEventId.getOrDefault(event.getId(), 0L).intValue());
-                    return EventMapper.toEventShortDto(dto);
-                })
+        return enrichEvents(result).stream()
+                .map(EventMapper::toEventShortDto)
                 .toList();
     }
 
@@ -423,5 +396,41 @@ public class EventServiceImpl implements EventService {
             throw new UserNotAttendEventException(userId, eventId);
         }
         recommendationsClient.collect(userId, eventId, ActionTypeProto.ACTION_LIKE);
+    }
+
+    private List<EventDto> enrichEvents(List<Event> events) {
+        if (events.isEmpty()) {
+            return List.of();
+        }
+        List<Long> eventIds = events.stream()
+                .map(Event::getId)
+                .toList();
+
+        Map<Long, Long> confirmedByEventId = eventRequestClient.getConfirmedRequestsCount(eventIds);
+
+        Map<Long, CategoryDto> categoriesById = new HashMap<>();
+        events.stream()
+                .map(Event::getCategoryId)
+                .distinct()
+                .forEach(id -> categoryRepository.findById(id)
+                        .map(CategoryMapper::toCategoryDto)
+                        .ifPresent(cat -> categoriesById.put(id, cat)));
+
+        Map<Long, EventUserDto> initiatorsById = new HashMap<>();
+        events.stream()
+                .map(Event::getInitiatorId)
+                .distinct()
+                .forEach(id -> initiatorsById.put(id, eventUserClient.getUserById(id)));
+
+        return events.stream()
+                .map(event -> {
+                    EventDto dto = EventMapper.toEventDto(event);
+                    dto.setCategory(categoriesById.get(event.getCategoryId()));
+                    dto.setInitiator(initiatorsById.get(event.getInitiatorId()));
+                    dto.setLocation(LocationMapper.toLocation(event.getLocation()));
+                    dto.setConfirmedRequests(confirmedByEventId.getOrDefault(event.getId(), 0L).intValue());
+                    return dto;
+                })
+                .toList();
     }
 }

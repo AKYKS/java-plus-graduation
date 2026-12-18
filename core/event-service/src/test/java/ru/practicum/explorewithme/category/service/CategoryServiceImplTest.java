@@ -255,6 +255,7 @@ public class CategoryServiceImplTest extends ServiceTest {
     private CategoryDto buildCategoryDto(Category category) {
         return CategoryDto.builder()
                 .id(category.getId())
+                .name(category.getName())
                 .build();
     }
 

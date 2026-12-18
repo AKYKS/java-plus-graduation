@@ -55,6 +55,7 @@ public class PrivateEventControllerTests {
                 .build();
         CategoryDto category = CategoryDto.builder()
                 .id(1L)
+                .name("Name")
                 .build();
 
         postRequest = NewEventDto.builder()

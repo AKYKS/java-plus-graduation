@@ -52,6 +52,7 @@ public class AdminEventControllerTests {
         Location location = new Location(1, 1);
         CategoryDto categoryDto = CategoryDto.builder()
                 .id(1L)
+                .name("Name")
                 .build();
 
         EventUserDto initiator = EventUserDto.builder()
