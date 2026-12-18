@@ -19,6 +19,8 @@ import ru.practicum.explorewithme.request.feign.RequestEventClient;
 import ru.practicum.explorewithme.request.feign.dto.RequestEventDto;
 import ru.practicum.explorewithme.request.mapper.RequestMapper;
 import ru.practicum.explorewithme.request.repository.RequestRepository;
+import ru.practicum.explorewithme.stats.client.RecommendationsClient;
+import ru.practicum.ewm.stats.proto.message.ActionTypeProto;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -33,6 +35,7 @@ import java.util.stream.Collectors;
 public class RequestServiceImpl implements RequestService {
     private final RequestRepository requestRepository;
     private final RequestEventClient requestEventClient;
+    private final RecommendationsClient recommendationsClient;
 
     @Override
     public Map<Long, Long> getConfirmedRequestsCountInternal(List<Long> eventIds) {
@@ -148,6 +151,7 @@ public class RequestServiceImpl implements RequestService {
         Request request = buildRequest(event, userId);
         Request saved = requestRepository.save(request);
         log.debug("Создан запрос {}", saved);
+        recommendationsClient.collect(userId, eventId, ActionTypeProto.ACTION_REGISTER);
         return RequestMapper.toRequestDto(saved);
     }
 
@@ -221,5 +225,10 @@ public class RequestServiceImpl implements RequestService {
         return requests.stream()
                 .map(RequestMapper::toRequestDto)
                 .toList();
+    }
+
+    @Override
+    public Boolean userAttendEventInternal(long userId, long eventId) {
+        return requestRepository.existsByEventIdAndRequesterIdAndStatus(eventId, userId, RequestStatus.CONFIRMED);
     }
 }

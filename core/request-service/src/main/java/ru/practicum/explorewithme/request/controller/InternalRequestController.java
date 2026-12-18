@@ -31,4 +31,13 @@ public class InternalRequestController {
         return ResponseEntity.status(HttpStatus.OK)
                 .body(service.getConfirmedRequestsCountInternal(eventIds));
     }
+
+    @GetMapping(URL_EXISTS)
+    public ResponseEntity<Boolean> userAttendEvent(
+            @RequestParam(name = PARAM_USER_ID) long userId,
+            @RequestParam(name = PARAM_EVENT_ID) long eventId
+    ) {
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(service.userAttendEventInternal(userId, eventId));
+    }
 }
