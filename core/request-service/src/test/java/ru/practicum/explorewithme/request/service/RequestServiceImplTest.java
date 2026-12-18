@@ -5,6 +5,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import ru.practicum.ewm.stats.proto.message.ActionTypeProto;
 import ru.practicum.explorewithme.common.dto.EventStatus;
 import ru.practicum.explorewithme.common.dto.RequestStatus;
 import ru.practicum.explorewithme.request.dto.ChangedRequestStatusesDto;

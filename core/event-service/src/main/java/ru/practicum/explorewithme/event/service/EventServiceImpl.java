@@ -364,12 +364,6 @@ public class EventServiceImpl implements EventService {
         List<Event> result = eventRepository.findByIdIn(ids);
         checkEventsPresent(ids, result);
 
-        Map<Long, Double> ratingsByEventId = recommendationsClient.getInteractionsCount(ids)
-                .collect(Collectors.toMap(
-                        RecommendedEventProto::getEventId,
-                        RecommendedEventProto::getScore
-                ));
-
         Map<Long, Long> confirmedByEventId = eventRequestClient.getConfirmedRequestsCount(ids);
 
         Map<Long, CategoryDto> categoriesById = new HashMap<>();
@@ -393,11 +387,11 @@ public class EventServiceImpl implements EventService {
                     dto.setInitiator(initiatorsById.get(event.getInitiatorId()));
                     dto.setLocation(LocationMapper.toLocation(event.getLocation()));
                     dto.setConfirmedRequests(confirmedByEventId.getOrDefault(event.getId(), 0L).intValue());
-                    dto.setRating(ratingsByEventId.getOrDefault(event.getId(), 0.0));
                     return EventMapper.toEventShortDto(dto);
                 })
                 .toList();
     }
+
 
 
     @Override
