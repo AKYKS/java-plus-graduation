@@ -52,11 +52,10 @@ public class PrivateEventControllerTests {
         Location location = new Location(1, 1);
         EventUserDto initiator = EventUserDto.builder()
                 .id(1L)
-                .name("Name")
                 .build();
         CategoryDto category = CategoryDto.builder()
                 .id(1L)
-                .name("Category")
+                .name("Name")
                 .build();
 
         postRequest = NewEventDto.builder()

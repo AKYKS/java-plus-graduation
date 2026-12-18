@@ -24,4 +24,6 @@ public interface RequestRepository extends JpaRepository<Request, Long> {
             "GROUP BY r.eventId")
     List<Object[]> countRequestsByEventIdsAndStatus(@Param("eventIds") List<Long> eventIds,
                                                     @Param("status") RequestStatus status);
+
+    boolean existsByEventIdAndRequesterIdAndStatus(long eventId, long requesterId, RequestStatus status);
 }

@@ -4,7 +4,6 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
@@ -22,15 +21,14 @@ import static ru.practicum.explorewithme.common.controller.ControllerConstants.*
 @RequestMapping(path = ACCESS_PRIVATE + "/{" + ID_USER + "}")
 @RequiredArgsConstructor
 @Validated
-@Slf4j
 public class PrivateRequestController {
     private final RequestService service;
 
     @PostMapping(URL_REQUESTS)
     public ResponseEntity<RequestDto> addRequest(@PathVariable @NotNull @Positive Long userId,
                                                  @RequestParam(name = "eventId") @NotNull @Positive Long eventId) {
-        RequestDto createdRequest = service.create(userId, eventId);
-        return ResponseEntity.status(HttpStatus.CREATED).body(createdRequest);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(service.create(userId, eventId));
     }
 
     @GetMapping(URL_REQUESTS)

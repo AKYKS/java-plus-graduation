@@ -13,4 +13,10 @@ import static ru.practicum.explorewithme.common.controller.ControllerConstants.*
 public interface EventRequestClient {
     @GetMapping(ACCESS_INTERNAL + URL_REQUESTS + "/confirmed/count")
     Map<Long, Long> getConfirmedRequestsCount(@RequestParam(name = PARAM_IDS) List<Long> eventIds);
+
+    @GetMapping(ACCESS_INTERNAL + URL_REQUESTS + URL_EXISTS)
+    Boolean userAttendEvent(
+            @RequestParam(name = PARAM_USER_ID) long userId,
+            @RequestParam(name = PARAM_EVENT_ID) long eventId
+    );
 }

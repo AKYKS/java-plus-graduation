@@ -1,11 +1,9 @@
 package ru.practicum.explorewithme.event.mapper;
 
 import lombok.experimental.UtilityClass;
-import ru.practicum.explorewithme.event.dto.EventDto;
-import ru.practicum.explorewithme.event.dto.EventShortDto;
-import ru.practicum.explorewithme.event.dto.InternalEventDto;
-import ru.practicum.explorewithme.event.dto.NewEventDto;
+import ru.practicum.explorewithme.event.dto.*;
 import ru.practicum.explorewithme.event.entity.Event;
+import ru.practicum.explorewithme.event.feign.dto.EventUserDto;
 
 @UtilityClass
 public class EventMapper {
@@ -38,6 +36,12 @@ public class EventMapper {
                 .build();
     }
 
+    private static EventUserDto toEventUserDto(long userId) {
+        return EventUserDto.builder()
+                .id(userId)
+                .build();
+    }
+
     public static EventShortDto toEventShortDto(EventDto eventDto) {
         return EventShortDto.builder()
                 .id(eventDto.getId())
@@ -48,7 +52,6 @@ public class EventMapper {
                 .initiator(eventDto.getInitiator())
                 .paid(eventDto.isPaid())
                 .title(eventDto.getTitle())
-                .views(eventDto.getViews())
                 .build();
     }
 
@@ -59,6 +62,12 @@ public class EventMapper {
                 .participantLimit(event.getParticipantLimit())
                 .requestModeration(event.isRequestModeration())
                 .status(event.getStatus())
+                .build();
+    }
+
+    public static RatedEventDto toRatedEventDto(Event event) {
+        return RatedEventDto.builder()
+                .id(event.getId())
                 .build();
     }
 }
